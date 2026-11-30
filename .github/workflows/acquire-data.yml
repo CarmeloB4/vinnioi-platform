@@ -1,0 +1,23 @@
+name: Acquisizione incrementale privata
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        type: choice
+        options: [aica, aica_communications, aica_turnations, siciliacque_notices]
+        default: aica_communications
+      initialize:
+        type: boolean
+        default: false
+  # schedule:
+  #   - cron: '17 5 * * *'  # UTC; attivare soltanto con PR e verifiche documentate.
+permissions:
+  contents: read
+jobs:
+  operation:
+    uses: ./.github/workflows/production-operation.yml
+    with:
+      operation: run
+      channel: ${{ inputs.channel || 'aica_communications' }}
+      initialize: ${{ inputs.initialize == true }}
+    secrets: inherit

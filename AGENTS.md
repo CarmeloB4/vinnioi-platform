@@ -85,3 +85,22 @@ provenienza, regole di classificazione e blocchi di acquisizione.
 - Il logo ufficiale resta uno slot: non ridisegnarlo. Nessuna pubblicazione o modifica DNS
   è autorizzata dalla sola preparazione della configurazione Cloudflare Pages.
 - Screenshot e test browser usano fixture sintetiche oppure produzione vuota, mai dati reali.
+
+## Phase 5: produzione, storage e publication gateway
+
+- Leggere docs/production-runbook.md e docs/phase5-audit.md prima di operazioni reali.
+- Nessuna risorsa R2/Pages, credenziale, DNS o servizio a pagamento è attivato. Non
+  trasformare il passaggio dei test Moto in una dichiarazione di operatività remota.
+- Tutti i writer, restore e manutentori dell'archivio usano Archive.transaction e CAS;
+  mai scavalcare control.json con il vecchio adapter backup locale o modifiche manuali.
+- Lock senza scadenza automatica: sbloccare solo dopo arresto verificato dei writer,
+  con ETag/token attesi. Nessuna cancellazione lifecycle generica sui prefissi gestiti.
+- Bucket privato e release separati. Nessun database, candidato, review o report privato
+  negli artifact pubblici di Actions. Il deploy ha soltanto lettura del bucket release.
+- Per pubblicare servono origine reale verificata, fonte qualificata per tutti gli usi,
+  revisione legata al candidato/snapshot/registro e HMAC. La chiave non va nel client.
+- Non approvare automaticamente eventi needs_review, turnazioni senza data o quarantene
+  precedenti. Il controllo PII non sostituisce la revisione umana dei campi liberi.
+- Cron e gate operativi restano disabilitati fino a PR dedicata con evidenze e prove.
+- Eseguire test S3 offline, guasti/retry/CAS, integrità/retention e gateway oltre alle
+  regressioni esistenti. Playwright verifica Chromium, Firefox e WebKit e CSP simulata.

@@ -56,6 +56,13 @@ def backup(database: Path, snapshot: Path, storage: Storage) -> str:
     with duckdb.connect(str(database), read_only=True) as connection:
         version = connection.execute("SELECT version FROM schema_version").fetchone()[0]
         manifest = json.loads((snapshot / "manifest.json").read_text())
+        if set(manifest["datasets"]) != set(QUERIES):
+            raise ValueError("Manifest privo di dataset obbligatori")
+        allowed = {"manifest.json"} | {
+            f"{table}.{extension}" for table in QUERIES for extension in ("json", "csv", "parquet")
+        }
+        if {path.name for path in snapshot.iterdir()} != allowed:
+            raise ValueError("Snapshot incompleto o con file non qualificati")
         for table, expected in manifest["datasets"].items():
             if not re.fullmatch(r"[a-z_]+", table):
                 raise ValueError("Nome dataset non valido")

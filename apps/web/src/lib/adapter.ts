@@ -1,15 +1,30 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { z } from 'zod';
 import { emptyData, type Portal } from './model';
 import { datasetSchema } from './contract';
 
+export function canonical(value: unknown): string {
+  if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+  if (value && typeof value === 'object')
+    return (
+      '{' +
+      Object.keys(value)
+        .sort()
+        .map((k) => JSON.stringify(k) + ':' + canonical((value as Record<string, unknown>)[k]))
+        .join(',') +
+      '}'
+    );
+  return JSON.stringify(value);
+}
+
 export function adapt(
   raw: unknown,
   mode: string,
   authorization?: unknown,
   originalBytes?: string,
+  signingKey = process.env.VINNIOI_PUBLICATION_HMAC_KEY,
 ): Portal {
   if (mode !== 'demo' && mode !== 'production')
     throw new Error('VINNIOI_MODE deve essere demo o production');
@@ -27,7 +42,12 @@ export function adapt(
     if (data.data_origin !== 'real' || data.publication_approved !== true)
       throw new Error('Produzione: dati reali autorizzati obbligatori');
     const approval = z
-      .object({
+      .looseObject({
+        gateway_version: z.literal(1),
+        privacy_reviewed: z.literal(true),
+        facts_reviewed: z.literal(true),
+        channels: z.record(z.string(), z.looseObject({ valid_until: z.iso.date() })),
+        signature: z.string().regex(/^[a-f0-9]{64}$/),
         approved: z.literal(true),
         dataset_sha256: z.string().regex(/^[a-f0-9]{64}$/),
         approved_by: z.string().min(1),
@@ -38,6 +58,21 @@ export function adapt(
         ),
       })
       .parse(authorization);
+    if (!signingKey || Buffer.byteLength(signingKey) < 32)
+      throw new Error('Chiave del gateway mancante');
+    const { signature, ...signed } = approval;
+    const expected = createHmac('sha256', signingKey)
+      .update(canonical(signed) + '\n')
+      .digest();
+    if (!timingSafeEqual(Buffer.from(signature, 'hex'), expected))
+      throw new Error('Firma del gateway non verificata');
+    if (
+      Date.parse(approval.approved_at) > Date.now() ||
+      Object.values(approval.channels).some(
+        (p) => p.valid_until < new Date().toISOString().slice(0, 10),
+      )
+    )
+      throw new Error('Approvazione futura o permessi scaduti');
     if (
       !originalBytes ||
       createHash('sha256').update(originalBytes).digest('hex') !== approval.dataset_sha256
@@ -101,6 +136,7 @@ export function loadPortal(env: NodeJS.ProcessEnv = process.env): Portal {
     mode,
     JSON.parse(readFileSync(env.VINNIOI_AUTHORIZATION_PATH, 'utf8')),
     bytes,
+    env.VINNIOI_PUBLICATION_HMAC_KEY,
   );
 }
 export const portal = loadPortal();

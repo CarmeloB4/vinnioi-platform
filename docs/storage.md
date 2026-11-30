@@ -1,3 +1,16 @@
+# Storage — stato attuale Phase 5
+
+Adapter locale e R2/S3 implementati, testati offline con Moto. Nessun bucket o account
+remoto attivato, nessuna garanzia di durabilità R2 dichiarata. Per CAS, versioni, lock,
+retention e prove richieste leggere [ADR 0005](adr/0005-produzione-storage-gateway.md)
+e [runbook](production-runbook.md). Le CLI Phase 5 gestiscono il catalogo: non usare
+le vecchie CLI di backup per alterarlo. Limite 256 MiB per oggetto, niente multipart.
+
+Il resoconto seguente riguarda esclusivamente la Phase 3 e conserva prezzi/ipotesi
+storici: per costi e procedure correnti usare il runbook.
+
+---
+
 # Storage e continuità operativa — Phase 3
 
 Stato al 27 novembre 2026: implementati e testati **solo storage e restore locali**.

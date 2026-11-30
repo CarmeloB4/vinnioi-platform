@@ -1,0 +1,13 @@
+name: Verifica integrità snapshot privati
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: '17 5 * * *'  # UTC; attivare soltanto con PR e verifiche documentate.
+permissions:
+  contents: read
+jobs:
+  operation:
+    uses: ./.github/workflows/production-operation.yml
+    with:
+      operation: integrity
+    secrets: inherit
