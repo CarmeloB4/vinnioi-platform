@@ -113,6 +113,15 @@ provenienza, regole di classificazione e blocchi di acquisizione.
 - pdf_parser_verified resta false finché l'estrazione non è confrontata a mano con
   campioni reali autorizzati. Non portarlo a true sulla base dei soli test sintetici.
 
+## Campionamento di verifica
+
+- Leggere docs/adr/0008-campionamento-di-verifica.md. vinnioi-sample scarica pochi
+  documenti in una directory privata fuori dal repository, solo per collaudare i parser.
+- sampling_approved è deciso dal titolare, scade e non abilita nessun altro uso: non
+  usarlo come scorciatoia per acquisire, conservare o pubblicare.
+- Rapporti e confronti riportano conteggi, errori e struttura, mai testi o indirizzi.
+  Non copiare i campioni nel repository, negli artefatti o nelle conversazioni.
+
 ## Phase 6: fonti di contesto e indicatori
 
 - Leggere docs/adr/0006-fonti-di-contesto-e-indicatori.md prima di toccare il contesto.

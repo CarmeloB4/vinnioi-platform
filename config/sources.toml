@@ -1,5 +1,10 @@
 # La raggiungibilità pubblica non costituisce autorizzazione al riuso.
 [aica]
+# Campionamento di verifica: pochi documenti in locale per collaudare i parser. Non è
+# acquisizione e non abilita conservazione, elaborazione o pubblicazione. Scade dopo 30 giorni.
+sampling_approved = false
+sampling_approved_by = ""
+sampling_approved_on = ""
 # Parser dei PDF confrontato a mano con campioni reali autorizzati dopo il cambio di motore.
 pdf_parser_verified = false
 url = "https://www.aicaonline.it/interventi-programmati/"
@@ -69,6 +74,11 @@ attribution = ""
 
 # Qualificazione separata per canale: approvare AICA PDF non abilita altre sezioni.
 [aica_communications]
+# Campionamento di verifica: pochi documenti in locale per collaudare i parser. Non è
+# acquisizione e non abilita conservazione, elaborazione o pubblicazione. Scade dopo 30 giorni.
+sampling_approved = false
+sampling_approved_by = ""
+sampling_approved_on = ""
 checked_on = "2026-11-30"
 url = "https://www.aicaonline.it/comunicazioni/"
 acquisition_approved = false
@@ -85,6 +95,11 @@ license_url = ""
 attribution = ""
 
 [aica_turnations]
+# Campionamento di verifica: pochi documenti in locale per collaudare i parser. Non è
+# acquisizione e non abilita conservazione, elaborazione o pubblicazione. Scade dopo 30 giorni.
+sampling_approved = false
+sampling_approved_by = ""
+sampling_approved_on = ""
 checked_on = "2026-11-30"
 url = "https://www.aicaonline.it/turni-idrici-2/"
 acquisition_approved = false
@@ -101,6 +116,11 @@ license_url = ""
 attribution = ""
 
 [siciliacque_notices]
+# Campionamento di verifica: pochi documenti in locale per collaudare i parser. Non è
+# acquisizione e non abilita conservazione, elaborazione o pubblicazione. Scade dopo 30 giorni.
+sampling_approved = false
+sampling_approved_by = ""
+sampling_approved_on = ""
 checked_on = "2026-11-30"
 url = "https://www.siciliacque.it/avvisi/"
 acquisition_approved = false
@@ -121,6 +141,11 @@ attribution = ""
 # stato letto il 30/11/2026, non una valutazione legale.
 
 [regione_invasi]
+# Campionamento di verifica: pochi documenti in locale per collaudare i parser. Non è
+# acquisizione e non abilita conservazione, elaborazione o pubblicazione. Scade dopo 30 giorni.
+sampling_approved = false
+sampling_approved_by = ""
+sampling_approved_on = ""
 url = "https://www.regione.sicilia.it/note-legali"
 pdf_parser_verified = false
 checked_on = "2026-11-30"
