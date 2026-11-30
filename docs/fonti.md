@@ -1,5 +1,14 @@
 # Censimento e verifica delle fonti
 
+## Aggiornamento Phase 5 — 30 novembre 2026
+
+Registro con permessi separati per acquisizione automatica, conservazione, elaborazione
+e redistribuzione, oltre ad accessibilità osservata e attribuzione. Tutte le autorizzazioni
+restano false: evidenza/hash, revisore e scadenza vanno qualificati per singolo canale.
+Riletture pubbliche con status/hash in `reports/phase5-source-qualification.json`;
+matrice e limiti in `phase5-audit.md`, bozze non inviate in `richiesta-uso-fonti.md`.
+Nessun contatto o attivazione. Le note successive conservano il contesto storico.
+
 Verifica iniziale: **27 novembre 2026**. Le pagine indicate sono state consultate
 come fonti primarie. L'identificazione della fonte e la verifica tecnica sono
 separate dall'approvazione di acquisizione sistematica e riuso, ancora sospesa.

@@ -28,5 +28,7 @@ export default defineConfig({
         launchOptions: { args: ['--use-angle=swiftshader', '--enable-webgl'] },
       },
     },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
   ],
 });

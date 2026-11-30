@@ -48,7 +48,10 @@ test('produzione senza dati non include fixture o download demo', async ({ page,
   const sitemap = await request.get('http://127.0.0.1:4174/sitemap.xml');
   expect((await sitemap.text()).match(/\/comuni\//g)?.length).toBe(44);
 });
-test('mappa: selezione accessibile e caricamento senza servizi esterni', async ({ page }) => {
+test('mappa: selezione accessibile e caricamento senza servizi esterni', async ({
+  page,
+  browserName,
+}) => {
   await page.goto('/mappa/');
   await page.getByLabel('Seleziona un comune').selectOption('084021');
   await expect(page.locator('#map-status')).toContainText('Licata');
@@ -56,8 +59,12 @@ test('mappa: selezione accessibile e caricamento senza servizi esterni', async (
   await expect(page.locator('#map-status')).not.toContainText('Caricamento della mappa…', {
     timeout: 15000,
   });
-  await expect(page.locator('#map canvas')).toBeVisible();
-  await expect(page.locator('#map-status')).toContainText('Licata');
+  if (browserName !== 'chromium' && (await page.locator('#activate-map').isVisible())) {
+    await expect(page.locator('#map-status')).toContainText('non è disponibile');
+  } else {
+    await expect(page.locator('#map canvas')).toBeVisible();
+    await expect(page.locator('#map-status')).toContainText('Licata');
+  }
   await expect(page.locator('#map-alternative a')).toHaveCount(43);
 });
 test('accessibilità automatica sui percorsi principali', async ({ page }) => {
@@ -77,12 +84,13 @@ test('accessibilità automatica sui percorsi principali', async ({ page }) => {
     expect(result.violations, JSON.stringify(result.violations, null, 2)).toEqual([]);
   }
 });
-test('mobile, tastiera e screenshot', async ({ page }) => {
+test('mobile, tastiera e screenshot', async ({ page, browserName }) => {
   const folder = resolve('../../docs/screenshots');
   mkdirSync(folder, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
-  await page.screenshot({ path: resolve(folder, 'phase4-demo-desktop.png'), fullPage: true });
+  if (browserName === 'chromium')
+    await page.screenshot({ path: resolve(folder, 'phase4-demo-desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeVisible();
@@ -90,13 +98,22 @@ test('mobile, tastiera e screenshot', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Dashboard', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: resolve(folder, 'phase4-demo-mobile.png'), fullPage: true });
+  if (browserName === 'chromium')
+    await page.screenshot({ path: resolve(folder, 'phase4-demo-mobile.png'), fullPage: true });
   await page.goto('http://127.0.0.1:4174/');
-  await page.screenshot({ path: resolve(folder, 'phase4-production-mobile.png'), fullPage: true });
+  if (browserName === 'chromium')
+    await page.screenshot({
+      path: resolve(folder, 'phase4-production-mobile.png'),
+      fullPage: true,
+    });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.screenshot({ path: resolve(folder, 'phase4-production-desktop.png'), fullPage: true });
+  if (browserName === 'chromium')
+    await page.screenshot({
+      path: resolve(folder, 'phase4-production-desktop.png'),
+      fullPage: true,
+    });
   await page.goto('/');
-  await page.keyboard.press('Tab');
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(page.getByRole('link', { name: 'Vai al contenuto' })).toBeFocused();
 });
 
@@ -109,4 +126,38 @@ test('errore geometrie conserva elenco e possibilità di riprovare', async ({ pa
   await expect(page.locator('#map-status')).toContainText('non è disponibile');
   await expect(page.getByRole('button', { name: 'Riprova a caricare la mappa' })).toBeEnabled();
   await expect(page.locator('#map-alternative a')).toHaveCount(43);
+});
+
+test('CSP di produzione consente navigazione e mappa senza script inline eseguibili', async ({
+  page,
+}) => {
+  const headers = readFileSync('public/_headers', 'utf8');
+  const policy = headers
+    .split('Content-Security-Policy: ')[1]
+    .split('\n')[0]
+    .replace('; upgrade-insecure-requests', '');
+  const violations: string[] = [];
+  await page.addInitScript(() => {
+    (window as any).__csp = [];
+    document.addEventListener('securitypolicyviolation', (e) =>
+      (window as any).__csp.push(e.violatedDirective),
+    );
+  });
+  await page.route('**/*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), 'Content-Security-Policy': policy },
+    });
+  });
+  await page.goto('/dashboard/');
+  await page.getByLabel('Comune', { exact: true }).selectOption('084041');
+  await expect(page.locator('[data-event-id]:visible')).toHaveCount(1);
+  await page.goto('/mappa/');
+  await page.getByRole('button', { name: 'Attiva mappa interattiva' }).click();
+  await expect(page.locator('#map-status')).not.toContainText('Caricamento della mappa…', {
+    timeout: 15000,
+  });
+  violations.push(...(await page.evaluate(() => (window as any).__csp)));
+  expect(violations).toEqual([]);
 });

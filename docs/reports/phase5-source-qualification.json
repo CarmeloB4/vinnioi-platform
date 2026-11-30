@@ -1,0 +1,30 @@
+{
+  "checked_at": "2026-11-30T09:04:33.419431+00:00",
+  "scope": "Pagine pubbliche consultate; nessun permesso dedotto e nessun documento archiviato",
+  "sources": [
+    {
+      "url": "https://www.aicaonline.it/privacy-policy-sito/",
+      "status": 200,
+      "sha256": "192a60e9544ac4bf4d2ab11f97acdcb76d83d1f2f6bb7b6b24cc062e01d94c6c",
+      "rights": "not_qualified"
+    },
+    {
+      "url": "https://www.siciliacque.it/privacy-cyber-security/",
+      "status": 200,
+      "sha256": "e821cc527434c4e851b354e1869887778add36859bfaf3113fae386112c09e51",
+      "rights": "not_qualified"
+    },
+    {
+      "url": "https://www.atiag9.it/",
+      "status": 200,
+      "sha256": "5413310c0e27ffa199973abbed07458448e24da70e5c88a26db17a88a1c319e2",
+      "rights": "not_qualified"
+    },
+    {
+      "url": "https://www.regione.sicilia.it/note-legali",
+      "status": 200,
+      "sha256": "d3cbc17833c9d2020cffa3791e558559d62a234588fb0205d60f5a02dec35f28",
+      "rights": "not_qualified"
+    }
+  ]
+}

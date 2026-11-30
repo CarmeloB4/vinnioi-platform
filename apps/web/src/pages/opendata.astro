@@ -13,10 +13,16 @@ import { portal } from '../lib/adapter';
         riutilizzato.
       </p>
     </header>
-    <div class="notice warning">
-      I dataset operativi AICA e Siciliacque non hanno ancora una licenza di redistribuzione
-      qualificata. Gli export locali della pipeline non sono automaticamente pubblicabili.
-    </div>
+    {portal.licenses?.length ? (
+      <div class="notice">
+        Le condizioni dei dataset pubblicati sono riportate qui sotto per fonte e canale.
+      </div>
+    ) : (
+      <div class="notice warning">
+        I dataset operativi AICA e Siciliacque non hanno ancora una licenza di redistribuzione
+        qualificata. Gli export locali della pipeline non sono automaticamente pubblicabili.
+      </div>
+    )}
     <section class="section">
       <h2 style="margin-bottom:26px">Download disponibili</h2>
       <div class="grid-2">
@@ -80,6 +86,21 @@ import { portal } from '../lib/adapter';
       </div>
     </section>
     <div class="prose">
+      {portal.licenses?.length ? (
+        <section aria-labelledby="operational-licenses">
+          <h2 id="operational-licenses">Condizioni dei dataset pubblicati</h2>
+          <ul>
+            {portal.licenses.map((license) => (
+              <li>
+                <strong>
+                  {license.channel.startsWith('siciliacque') ? 'Siciliacque' : 'AICA'}
+                </strong>
+                : {license.attribution} <a href={license.license_url}>Condizioni di riutilizzo</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <h2>Formati e licenze</h2>
       <p>
         La pipeline produce CSV, JSON e Parquet per analisi locali e tracciabilità. I dati

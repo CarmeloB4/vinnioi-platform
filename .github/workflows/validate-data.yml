@@ -1,0 +1,11 @@
+name: Validazione e preparazione candidato privato
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  operation:
+    uses: ./.github/workflows/production-operation.yml
+    with:
+      operation: prepare-publication
+    secrets: inherit

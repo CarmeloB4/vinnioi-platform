@@ -20,6 +20,7 @@ const links = [
 <html lang="it">
   <head>
     <meta charset="UTF-8" />
+    <link rel="icon" href="data:," />
     <meta name="viewport" content="width=device-width" />
     <title>{title} · Vinnioi</title>
     <meta name="description" content={description} />
@@ -125,13 +126,6 @@ const links = [
         </div>
       </div>
     </footer>
-    <script>
-      const toggle = document.querySelector<HTMLButtonElement>('#menu-toggle');
-      toggle?.addEventListener('click', () => {
-        const expanded = toggle.getAttribute('aria-expanded') === 'true';
-        toggle.setAttribute('aria-expanded', String(!expanded));
-        document.querySelector('#navigazione')?.classList.toggle('is-open', !expanded);
-      });
-    </script>
+    <script is:inline src="/scripts/navigation.js" defer></script>
   </body>
 </html>

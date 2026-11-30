@@ -1,0 +1,73 @@
+{
+  "scope": "Build statica locale production vuota, http.server 127.0.0.1:4180; mobile simulato, nessun account/deploy. Header edge/HTTPS e dati sul campo non misurati.",
+  "reports": [
+    {
+      "path": "/",
+      "fetch_time": "2026-11-30T09:08:58.434Z",
+      "lighthouse_version": "13.6.0",
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "form_factor": "mobile",
+      "throttling_method": "simulate",
+      "scores": {
+        "performance": 1,
+        "accessibility": 1,
+        "best-practices": 1,
+        "seo": 1,
+        "agentic-browsing": 1
+      },
+      "metrics": {
+        "first-contentful-paint": {
+          "value": 1501.5337466331284,
+          "display": "1.5\u00a0s"
+        },
+        "largest-contentful-paint": {
+          "value": 1501.5337466331284,
+          "display": "1.5\u00a0s"
+        },
+        "total-blocking-time": {
+          "value": 0,
+          "display": "0\u00a0ms"
+        },
+        "cumulative-layout-shift": {
+          "value": 0.03349955302371521,
+          "display": "0.033"
+        }
+      },
+      "warnings": []
+    },
+    {
+      "path": "/dashboard/",
+      "fetch_time": "2026-11-30T09:09:41.904Z",
+      "lighthouse_version": "13.6.0",
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "form_factor": "mobile",
+      "throttling_method": "simulate",
+      "scores": {
+        "performance": 1,
+        "accessibility": 1,
+        "best-practices": 1,
+        "seo": 1,
+        "agentic-browsing": 1
+      },
+      "metrics": {
+        "first-contentful-paint": {
+          "value": 901.5971,
+          "display": "0.9\u00a0s"
+        },
+        "largest-contentful-paint": {
+          "value": 901.5971,
+          "display": "0.9\u00a0s"
+        },
+        "total-blocking-time": {
+          "value": 0,
+          "display": "0\u00a0ms"
+        },
+        "cumulative-layout-shift": {
+          "value": 0.02666254139421168,
+          "display": "0.027"
+        }
+      },
+      "warnings": []
+    }
+  ]
+}

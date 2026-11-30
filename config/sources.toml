@@ -1,41 +1,116 @@
 # La raggiungibilità pubblica non costituisce autorizzazione al riuso.
 [aica]
+software_license_reviewed = false
 url = "https://www.aicaonline.it/interventi-programmati/"
-checked_on = "2026-11-27"
+checked_on = "2026-11-30"
 acquisition_approved = false
 redistribution_approved = false
+retention_approved = false
+processing_approved = false
+public_access = "observed_public_not_permission"
+qualification_status = "pending"
+evidence_url = ""
+evidence_sha256 = ""
+reviewed_by = ""
+valid_until = ""
+license_url = ""
+attribution = ""
 review = "Verificare condizioni, licenza dei PDF e robots prima di approvare."
 
 [siciliacque]
 url = "https://www.siciliacque.it/"
-checked_on = "2026-11-27"
+checked_on = "2026-11-30"
 acquisition_approved = false
 redistribution_approved = false
+retention_approved = false
+processing_approved = false
+public_access = "observed_public_not_permission"
+qualification_status = "pending"
+evidence_url = ""
+evidence_sha256 = ""
+reviewed_by = ""
+valid_until = ""
+license_url = ""
+attribution = ""
 
 [ati_ag9]
 url = "https://www.atiag9.it/"
-checked_on = "2026-11-27"
+checked_on = "2026-11-30"
 acquisition_approved = false
 redistribution_approved = false
+retention_approved = false
+processing_approved = false
+public_access = "observed_public_not_permission"
+qualification_status = "pending"
+evidence_url = ""
+evidence_sha256 = ""
+reviewed_by = ""
+valid_until = ""
+license_url = ""
+attribution = ""
 
 [regione_siciliana]
+public_access_note = "Note legali: HTTP 200 riverificato il 30/11 dopo timeout iniziale; diritti sui singoli dataset non qualificati."
 url = "https://www.regione.sicilia.it/"
-checked_on = "2026-11-27"
+checked_on = "2026-11-30"
 acquisition_approved = false
 redistribution_approved = false
+retention_approved = false
+processing_approved = false
+public_access = "observed_public_not_permission"
+qualification_status = "pending"
+evidence_url = ""
+evidence_sha256 = ""
+reviewed_by = ""
+valid_until = ""
+license_url = ""
+attribution = ""
 
 # Qualificazione separata per canale: approvare AICA PDF non abilita altre sezioni.
 [aica_communications]
+checked_on = "2026-11-30"
 url = "https://www.aicaonline.it/comunicazioni/"
 acquisition_approved = false
 redistribution_approved = false
+retention_approved = false
+processing_approved = false
+public_access = "observed_public_not_permission"
+qualification_status = "pending"
+evidence_url = ""
+evidence_sha256 = ""
+reviewed_by = ""
+valid_until = ""
+license_url = ""
+attribution = ""
 
 [aica_turnations]
+checked_on = "2026-11-30"
 url = "https://www.aicaonline.it/turni-idrici-2/"
 acquisition_approved = false
 redistribution_approved = false
+retention_approved = false
+processing_approved = false
+public_access = "observed_public_not_permission"
+qualification_status = "pending"
+evidence_url = ""
+evidence_sha256 = ""
+reviewed_by = ""
+valid_until = ""
+license_url = ""
+attribution = ""
 
 [siciliacque_notices]
+checked_on = "2026-11-30"
 url = "https://www.siciliacque.it/avvisi/"
 acquisition_approved = false
 redistribution_approved = false
+retention_approved = false
+processing_approved = false
+public_access = "observed_public_not_permission"
+qualification_status = "pending"
+evidence_url = ""
+evidence_sha256 = ""
+reviewed_by = ""
+valid_until = ""
+license_url = ""
+attribution = ""

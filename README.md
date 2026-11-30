@@ -6,15 +6,20 @@ Non è un canale ufficiale dei gestori.
 
 ## Stato
 
-Phase 4: portale Astro con dashboard, filtri, mappa comunale e 43 pagine territoriali.
+Phase 5: infrastruttura di produzione predisposta, con adapter privato R2/S3, pipeline
+incrementale, gateway firmato e workflow manuali protetti. Verificata in locale e con
+emulatore S3; nessuna risorsa remota attivata. Il portale Astro include dashboard,
+filtri, mappa comunale e 43 pagine territoriali.
 Demo e produzione hanno build separate: **la produzione senza dati autorizzati è vuota**;
 la demo segnala sempre che gli eventi sono sintetici. L'assenza di avvisi non certifica
 la disponibilità dell'acqua. Lavori completati e previsioni non confermano un ripristino.
 
-**Acquisizione sistematica e workflow reale restano disabilitati.** La pipeline Python
-Phase 3, lo storico DuckDB e i blocchi delle fonti rimangono invariati. Nessun deploy,
-DNS o storage esterno è stato attivato; licenze delle fonti operative e storage durevole
-restano verifiche aperte.
+**Acquisizione sistematica e operazioni reali restano disabilitate.** I parser e lo
+storico DuckDB Phase 3 sono riutilizzati; il nuovo orchestratore mantiene i gate delle
+fonti. Nessun deploy,
+DNS o storage esterno è stato attivato. Licenze operative, obblighi PyMuPDF, budget,
+IAM e restore su R2 reale rimangono gate aperti. [Audit](docs/phase5-audit.md) e
+[runbook operativo](docs/production-runbook.md) includono la checklist go-live.
 
 Vedere [portale, verifica e limiti Phase 4](docs/phase4-web.md),
 [risultati Phase 3](docs/phase3-verifica.md), [revisione](docs/revisione.md),

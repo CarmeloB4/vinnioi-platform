@@ -35,7 +35,13 @@ export function getStaticPaths() {
       ? [
           {
             params: { dataset: 'water-events' },
-            props: { value: { data_origin: 'real', data: portal.data.recent_events } },
+            props: {
+              value: {
+                data_origin: 'real',
+                licenses: portal.licenses,
+                data: portal.data.recent_events,
+              },
+            },
           },
         ]
       : []),

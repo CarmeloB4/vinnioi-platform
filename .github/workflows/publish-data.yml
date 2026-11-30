@@ -1,0 +1,22 @@
+name: Publication gateway revisionato
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: SHA-256 del candidato già revisionato
+        type: string
+        required: true
+      review:
+        description: JSON di revisione minimizzato, senza informazioni personali superflue
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  operation:
+    uses: ./.github/workflows/production-operation.yml
+    with:
+      operation: publish
+      candidate: ${{ inputs.candidate }}
+      review: ${{ inputs.review }}
+    secrets: inherit

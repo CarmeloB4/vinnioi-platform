@@ -1,5 +1,19 @@
 # Architettura
 
+## Stato attuale Phase 5
+
+Portale statico Phase 4 e parser/storico Phase 3 restano separati. `production.py`
+coordina autorizzazione, restore, acquisizione limitata, parser/transazioni, export e
+backup verificato. `object_storage.py` aggiunge CAS locale/S3; `archive.py` gestisce
+lock, catalogo, run e retention. `publication.py` valida/minimizza il candidato reale,
+lega la revisione e firma il manifest; `ops_cli.py` espone le operazioni al titolare.
+Frontend e downloader verificano firma/hash/scadenze; il deploy legge soltanto release.
+Nessun originale operativo, database o segreto raggiunge il client. Nessun account
+remoto è configurato. Per decisioni/limiti vedere ADR 0005, audit e production-runbook.
+
+I paragrafi successivi descrivono l'evoluzione delle fasi precedenti; i loro limiti
+storici non annullano i nuovi gate né dimostrano un'attivazione della produzione.
+
 Monorepo con un package Python installabile e un'app Astro indipendente. Nessun
 backend pubblico, database remoto o servizio a pagamento. Il checkout iniziale
 conteneva solamente LICENSE MIT e .gitignore (commit f08b712).
