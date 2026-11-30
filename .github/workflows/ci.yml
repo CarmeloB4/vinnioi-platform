@@ -20,12 +20,15 @@ jobs:
         run: uv run python scripts/demo_history.py
       - name: Integrazione sintetica e verifica backup/restore locali
         run: uv run python scripts/demo_integration.py
+      - name: Contesto sintetico (invasi, clima, investimenti, ordinanze, indicatori)
+        run: uv run python scripts/demo_context.py
       - uses: actions/upload-artifact@v4
         with:
           name: synthetic-quality-report
           path: |
             data/demo-synthetic/summary.json
             data/demo-integration/summary.json
+            data/demo-context/summary.json
           if-no-files-found: error
   web:
     runs-on: ubuntu-latest

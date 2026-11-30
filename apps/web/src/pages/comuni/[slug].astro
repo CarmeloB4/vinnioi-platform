@@ -6,6 +6,7 @@ import EventCard from '../../components/EventCard.astro';
 import TechnicalTable from '../../components/TechnicalTable.astro';
 import Timeline from '../../components/Timeline.astro';
 import Empty from '../../components/Empty.astro';
+import { context, formatEuro, formatNumber, ordinanceKinds, revokedIds } from '../../lib/context';
 export const getStaticPaths = () =>
   municipalities.map((m) => ({ params: { slug: m.slug }, props: { municipality: m } }));
 const { municipality: m } = Astro.props;
@@ -27,6 +28,16 @@ const lastObserved = [
 ]
   .sort((a, b) => Date.parse(a) - Date.parse(b))
   .at(-1);
+const projects = context.data.investments.filter((p) =>
+  p.municipality_istat_codes.includes(m.code),
+);
+const ordinances = context.data.ordinances
+  .filter((o) => o.municipality_istat_code === m.code)
+  .sort((a, b) => b.issued_on.localeCompare(a.issued_on));
+const revoked = revokedIds(context.data);
+const indicators = context.data.indicators?.municipal.find(
+  (row) => row.municipality_istat_code === m.code,
+);
 const sources = [
   ...new Set([
     ...events.map((e) => e.source_url),
@@ -125,6 +136,106 @@ const sources = [
         )}
       </section>
     </div>
+    <section class="section" aria-labelledby="contesto-title">
+      <div class="section-title">
+        <h2 id="contesto-title">Contesto del comune</h2>
+        <a href="/indicatori/" class="text-link small">
+          Confronta con gli altri comuni
+        </a>
+      </div>
+      {indicators && (
+        <div class="stats" style="margin-bottom:24px">
+          <div class="stat">
+            <p class="label">Interventi ogni 1.000 residenti</p>
+            <strong>
+              {indicators.interventions_per_1000_residents === null
+                ? '—'
+                : formatNumber(indicators.interventions_per_1000_residents)}
+            </strong>
+            <span>
+              {indicators.interventions_per_1000_residents === null
+                ? 'popolazione non disponibile'
+                : `${indicators.technical_interventions} interventi validati`}
+            </span>
+          </div>
+          <div class="stat">
+            <p class="label">Località ricorrenti</p>
+            <strong>{indicators.recurring_locations}</strong>
+            <span>indirizzi con più interventi distinti</span>
+          </div>
+          <div class="stat">
+            <p class="label">Variazioni dei turni</p>
+            <strong>{indicators.turnation_changes}</strong>
+            <span>modifiche osservate nei calendari</span>
+          </div>
+          <div class="stat">
+            <p class="label">Giorni al ripristino</p>
+            <strong>
+              {indicators.median_days_to_restoration === null
+                ? '—'
+                : formatNumber(indicators.median_days_to_restoration, 1)}
+            </strong>
+            <span>
+              {indicators.documented_restoration_times
+                ? `mediana di ${indicators.documented_restoration_times} casi documentati`
+                : 'nessun caso con entrambe le date'}
+            </span>
+          </div>
+        </div>
+      )}
+      <div class="grid-2">
+        <div class="panel">
+          <h3 style="margin-bottom:16px">Investimenti pubblici</h3>
+          {projects.length ? (
+            <ul class="plain-list">
+              {projects.map((p) => (
+                <li>
+                  <a href={p.project_url || p.source_url} class="text-link">
+                    {p.title}
+                  </a>
+                  <p class="small muted">
+                    {p.declared_status || 'Stato non dichiarato'} · costo pubblico{' '}
+                    {formatEuro(p.public_cost_eur)}, pagamenti {formatEuro(p.payments_eur)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p class="muted small">
+              Nessun progetto pubblicabile per questo comune. Non significa che non ci siano
+              investimenti.
+            </p>
+          )}
+        </div>
+        <div class="panel">
+          <h3 style="margin-bottom:16px">Ordinanze sull’acqua</h3>
+          {ordinances.length ? (
+            <ul class="plain-list">
+              {ordinances.map((o) => (
+                <li>
+                  <a href={o.source_url} class="text-link">
+                    {ordinanceKinds[o.kind]}, atto n. {o.act_number}
+                  </a>
+                  <p class="small muted">
+                    {formatDate(o.issued_on)} ·{' '}
+                    {o.kind === 'revoca'
+                      ? 'atto di revoca'
+                      : revoked.has(o.ordinance_id)
+                        ? 'revoca presente nel registro'
+                        : 'nessuna revoca nota'}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p class="muted small">
+              Nessuna ordinanza nel registro. Per gli atti in vigore fa fede l’albo pretorio del
+              Comune.
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
     <section class="section">
       <h2 style="font-size:1.6rem;margin-bottom:20px">Fonti originali</h2>
       {sources.length ? (

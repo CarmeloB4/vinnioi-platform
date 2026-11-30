@@ -1,0 +1,248 @@
+---
+import Base from '../../layouts/Base.astro';
+import ContextHead from '../../components/ContextHead.astro';
+import ContextEmpty from '../../components/ContextEmpty.astro';
+import { formatDate } from '../../lib/model';
+import {
+  context,
+  fillRatio,
+  formatMonth,
+  formatNumber,
+  latestReservoirs,
+  municipalityName,
+  percent,
+} from '../../lib/context';
+const { data } = context;
+const { referenceDate, rows } = latestReservoirs(data);
+const dates = [...new Set(data.reservoirs.map((r) => r.reference_date))].sort();
+const series = dates.map((date) => {
+  const month = data.reservoirs.filter((r) => r.reference_date === date);
+  return { date, volume: month.reduce((sum, r) => sum + r.volume_mcm, 0), count: month.length };
+});
+const maxVolume = Math.max(...series.map((s) => s.volume), 0);
+const total = rows.reduce((sum, r) => sum + r.volume_mcm, 0);
+const capacity = rows.every((r) => r.capacity_mcm !== null)
+  ? rows.reduce((sum, r) => sum + (r.capacity_mcm ?? 0), 0)
+  : null;
+const lastYear = rows.every((r) => r.previous_year_volume_mcm !== null)
+  ? rows.reduce((sum, r) => sum + (r.previous_year_volume_mcm ?? 0), 0)
+  : null;
+const periods = [...new Set(data.climate.map((c) => c.period))].sort().reverse();
+const sources = [...new Set(rows.map((r) => r.source_url))];
+---
+
+<Base
+  title="Invasi e clima"
+  description="Volumi dichiarati negli invasi siciliani e osservazioni climatiche, con fonte e limiti."
+>
+  <div class="wrap">
+    <ContextHead
+      eyebrow="Il contesto della risorsa"
+      title="Invasi e clima"
+      lead="Quanta acqua dichiarano gli invasi e quanto è piovuto. Sono dati di contesto: non dicono se l’acqua arriva nelle case."
+      current="/risorse/"
+    />
+    <section class="section" aria-labelledby="invasi-title" style="padding-top:0">
+      <div class="section-title">
+        <h2 id="invasi-title">Volumi invasati</h2>
+        {referenceDate && <p class="small muted">Prospetto al {formatDate(referenceDate)}</p>}
+      </div>
+      {rows.length ? (
+        <>
+          <div class="stats">
+            <div class="stat">
+              <p class="label">Volume dichiarato</p>
+              <strong>{formatNumber(total)}</strong>
+              <span>milioni di m³ in {rows.length} invasi</span>
+            </div>
+            <div class="stat">
+              <p class="label">Sulla capacità totale</p>
+              <strong>{capacity ? percent(total / capacity) : '—'}</strong>
+              <span>
+                {capacity ? `di ${formatNumber(capacity)} Mm³` : 'capacità non dichiarata'}
+              </span>
+            </div>
+            <div class="stat">
+              <p class="label">Stesso mese, anno prima</p>
+              <strong>{lastYear === null ? '—' : formatNumber(lastYear)}</strong>
+              <span>milioni di m³ dichiarati</span>
+            </div>
+            <div class="stat">
+              <p class="label">Prospetti nello storico</p>
+              <strong>{dates.length}</strong>
+              <span>mesi osservati da Vinnioi</span>
+            </div>
+          </div>
+          <div class="notice" style="margin-top:24px">
+            I volumi sono <strong>al lordo</strong> di interrimenti e quote non utilizzabili, come
+            dichiarato nel prospetto. L’acqua realmente disponibile è inferiore e non è indicata
+            qui.
+          </div>
+          <div class="table-wrap" style="margin-top:28px">
+            <table>
+              <caption>
+                Volumi per invaso in milioni di metri cubi (Mm³). La barra mostra il riempimento
+                rispetto alla capacità dichiarata.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Invaso e corso d’acqua</th>
+                  <th scope="col">Riempimento</th>
+                  <th scope="col" class="num">
+                    Volume
+                  </th>
+                  <th scope="col" class="num">
+                    Mese prima
+                  </th>
+                  <th scope="col" class="num">
+                    Anno prima
+                  </th>
+                  <th scope="col" class="num">
+                    Capacità
+                  </th>
+                  <th scope="col">Uso dichiarato</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr>
+                    <th scope="row">
+                      {r.label_original}
+                      {r.has_footnote && (
+                        <span title="Il prospetto riporta una nota per questo invaso"> *</span>
+                      )}
+                    </th>
+                    <td style="min-width:140px">
+                      {fillRatio(r) === null ? (
+                        <span class="muted">Non calcolabile</span>
+                      ) : (
+                        <span class="meter">
+                          <span class="bar-track" aria-hidden="true">
+                            <span
+                              class="bar-fill"
+                              style={`display:block;width:${(fillRatio(r)! * 100).toFixed(1)}%`}
+                            />
+                          </span>
+                          <span>{percent(fillRatio(r))}</span>
+                        </span>
+                      )}
+                    </td>
+                    <td class="num">{formatNumber(r.volume_mcm)}</td>
+                    <td class="num">{formatNumber(r.previous_month_volume_mcm)}</td>
+                    <td class="num">{formatNumber(r.previous_year_volume_mcm)}</td>
+                    <td class="num">{formatNumber(r.capacity_mcm)}</td>
+                    <td>{r.usage_original || 'Non dichiarato'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {rows.some((r) => r.has_footnote) && (
+            <p class="small muted" style="margin-top:12px">
+              * Il prospetto originale riporta una nota metodologica per questo invaso: consulta il
+              documento della fonte.
+            </p>
+          )}
+          <div class="panel" style="margin-top:28px">
+            <h3 style="margin-bottom:22px">Volume totale nei prospetti osservati</h3>
+            <ul class="chart-bars wide">
+              {series.map((s) => (
+                <li>
+                  <span>{formatMonth(s.date)}</span>
+                  <span class="bar-track" aria-hidden="true">
+                    <span
+                      class="bar-fill"
+                      style={`display:block;width:${((s.volume / maxVolume) * 100).toFixed(1)}%`}
+                    />
+                  </span>
+                  <strong>{formatNumber(s.volume)} Mm³</strong>
+                </li>
+              ))}
+            </ul>
+            <p class="small muted" style="margin-top:22px">
+              Somma degli invasi presenti in ciascun prospetto. Lo storico parte dal primo documento
+              osservato da Vinnioi, non dall’inizio delle pubblicazioni della fonte.
+            </p>
+          </div>
+          <p class="small" style="margin-top:20px">
+            {sources.map((url) => (
+              <a href={url} class="text-link">
+                Prospetto originale dell’Autorità di Bacino
+              </a>
+            ))}
+          </p>
+        </>
+      ) : (
+        <ContextEmpty />
+      )}
+    </section>
+    <section class="section" aria-labelledby="clima-title" style="border-top:1px solid var(--line)">
+      <div class="section-title">
+        <h2 id="clima-title">Piogge e temperature</h2>
+      </div>
+      {data.climate.length ? (
+        <>
+          <p class="small muted" style="margin-bottom:18px">
+            Valori mensili per stazione, trascritti dai bollettini della fonte. Una stazione
+            descrive il punto in cui si trova, non l’intero territorio comunale.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Mese</th>
+                  <th scope="col">Stazione</th>
+                  <th scope="col">Comune</th>
+                  <th scope="col" class="num">
+                    Pioggia (mm)
+                  </th>
+                  <th scope="col" class="num">
+                    Temperatura media (°C)
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {periods.flatMap((period) =>
+                  data.climate
+                    .filter((c) => c.period === period)
+                    .sort((a, b) => a.station.localeCompare(b.station, 'it'))
+                    .map((c) => (
+                      <tr>
+                        <td>{formatMonth(period)}</td>
+                        <th scope="row">{c.station}</th>
+                        <td>
+                          {c.municipality_istat_code
+                            ? municipalityName(c.municipality_istat_code)
+                            : 'Non indicato'}
+                        </td>
+                        <td class="num">
+                          {formatNumber(c.precipitation_mm, 1)}
+                          {c.estimated_by_source && c.precipitation_mm !== null && ' (stima)'}
+                        </td>
+                        <td class="num">{formatNumber(c.mean_temperature_c, 1)}</td>
+                      </tr>
+                    )),
+                )}
+              </tbody>
+            </table>
+          </div>
+          {data.climate.some((c) => c.estimated_by_source) && (
+            <p class="small muted" style="margin-top:12px">
+              «Stima» indica un valore che la fonte dichiara stimato e non misurato dalla stazione.
+            </p>
+          )}
+        </>
+      ) : (
+        <ContextEmpty title="Osservazioni climatiche non ancora pubblicabili" />
+      )}
+    </section>
+    <div class="prose">
+      <h2>Come leggere questa pagina</h2>
+      <p>
+        Un invaso più pieno non garantisce la distribuzione, e un mese piovoso non riempie
+        automaticamente gli invasi. Vinnioi affianca queste informazioni ai disservizi senza
+        stabilire rapporti di causa. Consulta la <a href="/metodologia/">metodologia</a>.
+      </p>
+    </div>
+  </div>
+</Base>

@@ -1,4 +1,5 @@
 import { portal } from '../../lib/adapter';
+import { context } from '../../lib/context';
 import { municipalities } from '../../lib/model';
 import type { APIRoute } from 'astro';
 export function getStaticPaths() {
@@ -27,6 +28,30 @@ export function getStaticPaths() {
                 notice: 'Eventi fittizi, non descrivono disservizi reali',
                 data: portal.data.recent_events,
               },
+            },
+          },
+        ]
+      : []),
+    ...(context.mode === 'demo'
+      ? [
+          {
+            params: { dataset: 'demo-context' },
+            props: {
+              value: {
+                data_origin: 'synthetic',
+                notice: 'Valori fittizi, non descrivono invasi, progetti o ordinanze reali',
+                data: context.data,
+              },
+            },
+          },
+        ]
+      : []),
+    ...(context.mode === 'production' && context.state === 'ready'
+      ? [
+          {
+            params: { dataset: 'context' },
+            props: {
+              value: { data_origin: 'real', licenses: context.licenses, data: context.data },
             },
           },
         ]

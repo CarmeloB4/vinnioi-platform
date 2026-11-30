@@ -48,6 +48,58 @@ test('produzione senza dati non include fixture o download demo', async ({ page,
   const sitemap = await request.get('http://127.0.0.1:4174/sitemap.xml');
   expect((await sitemap.text()).match(/\/comuni\//g)?.length).toBe(44);
 });
+test('contesto demo: invasi, clima, investimenti, ordinanze e indicatori sintetici', async ({
+  page,
+}) => {
+  const sections = page.getByRole('navigation', { name: 'Sezioni di contesto' });
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Risorse', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Invasi e clima');
+  await expect(page.getByText('Valori sintetici.', { exact: true })).toBeVisible();
+  const reservoirs = page.locator('table').first().locator('tbody tr');
+  await expect(reservoirs).toHaveCount(3);
+  await expect(reservoirs.first()).toContainText('INVASO SINTETICO ALFA');
+  await expect(reservoirs.first()).toContainText('62,5%');
+  await expect(page.getByText('al lordo', { exact: true })).toBeVisible();
+  await expect(page.getByText('58,0 (stima)')).toBeVisible();
+  await sections.getByRole('link', { name: 'Investimenti', exact: true }).click();
+  await expect(page.locator('article.panel')).toHaveCount(2);
+  await expect(page.getByText('100% pagato')).toBeVisible();
+  await sections.getByRole('link', { name: 'Ordinanze', exact: true }).click();
+  await expect(page.locator('tbody tr')).toHaveCount(2);
+  await expect(page.getByText('Revoca l’atto n. FIXTURE-1')).toBeVisible();
+  await expect(page.getByText('Revoca presente nel registro')).toBeVisible();
+  await sections.getByRole('link', { name: 'Indicatori', exact: true }).click();
+  const licata = page.locator('tbody tr', { hasText: 'Licata' });
+  await expect(licata).toContainText('0,20');
+  // Senza popolazione il tasso resta vuoto, non zero.
+  await expect(page.locator('tbody tr', { hasText: 'Agrigento' }).locator('td').nth(1)).toHaveText(
+    '—',
+  );
+  await page.goto('/comuni/licata/');
+  await expect(page.getByRole('heading', { name: 'Contesto del comune' })).toBeVisible();
+  await expect(page.getByText('revoca presente nel registro')).toBeVisible();
+});
+test('contesto in produzione: stato vuoto, nessun valore sintetico o download demo', async ({
+  page,
+  request,
+}) => {
+  for (const path of ['/risorse/', '/investimenti/', '/ordinanze/', '/indicatori/']) {
+    await page.goto('http://127.0.0.1:4174' + path);
+    await expect(page.locator('.empty').first()).toBeVisible();
+    const html = await page.content();
+    expect(html).not.toContain('SINTETIC');
+    expect(html).not.toContain('sintetic');
+    expect(html).not.toContain('FIXTURE');
+  }
+  await page.goto('http://127.0.0.1:4174/comuni/licata/');
+  await expect(page.getByText('Nessuna ordinanza nel registro.')).toBeVisible();
+  expect(existsSync('dist/api/demo-context.json')).toBe(false);
+  expect(existsSync('dist/api/context.json')).toBe(false);
+  const sitemap = await (await request.get('http://127.0.0.1:4174/sitemap.xml')).text();
+  for (const path of ['/risorse/', '/investimenti/', '/ordinanze/', '/indicatori/'])
+    expect(sitemap).toContain(`https://vinnioi.it${path}`);
+});
 test('mappa: selezione accessibile e caricamento senza servizi esterni', async ({
   page,
   browserName,
@@ -76,6 +128,10 @@ test('accessibilità automatica sui percorsi principali', async ({ page }) => {
     '/mappa/',
     '/opendata/',
     '/metodologia/',
+    '/risorse/',
+    '/investimenti/',
+    '/ordinanze/',
+    '/indicatori/',
   ]) {
     await page.goto(path);
     const result = await new AxeBuilder({ page })

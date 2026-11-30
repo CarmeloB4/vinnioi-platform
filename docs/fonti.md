@@ -9,6 +9,14 @@ Riletture pubbliche con status/hash in `reports/phase5-source-qualification.json
 matrice e limiti in `phase5-audit.md`, bozze non inviate in `richiesta-uso-fonti.md`.
 Nessun contatto o attivazione. Le note successive conservano il contesto storico.
 
+## Aggiornamento Phase 6 — 30 novembre 2026
+
+Nuovi canali di contesto nel registro, tutti non approvati: `regione_invasi` (prospetto
+mensile dei volumi invasati), `sias_climate`, `opencoesione_projects` e un canale
+`ordinances_<ISTAT>` per ciascun Comune, da aggiungere solo dopo la qualifica del
+singolo albo pretorio. Letture, limiti e gate in `phase6-verifica.md`; decisioni in
+`adr/0006-fonti-di-contesto-e-indicatori.md`. Nessun contatto, nessuna acquisizione.
+
 Verifica iniziale: **27 novembre 2026**. Le pagine indicate sono state consultate
 come fonti primarie. L'identificazione della fonte e la verifica tecnica sono
 separate dall'approvazione di acquisizione sistematica e riuso, ancora sospesa.

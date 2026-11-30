@@ -113,6 +113,10 @@ class Store:
             from vinnioi.integration_store import initialize_integration
 
             initialize_integration(self.connection)
+            # Phase 6: tabelle di contesto additive, versione propria; lo schema resta 3.
+            from vinnioi.context_store import initialize_context
+
+            initialize_context(self.connection)
             self.connection.execute("UPDATE schema_version SET version=3")
             self.connection.execute("COMMIT")
         except Exception:

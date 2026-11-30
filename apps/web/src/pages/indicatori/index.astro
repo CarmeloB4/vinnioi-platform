@@ -1,0 +1,280 @@
+---
+import Base from '../../layouts/Base.astro';
+import ContextHead from '../../components/ContextHead.astro';
+import ContextEmpty from '../../components/ContextEmpty.astro';
+import { categoryNames, formatDate } from '../../lib/model';
+import {
+  context,
+  formatEuro,
+  formatMonth,
+  formatNumber,
+  municipalitySlug,
+} from '../../lib/context';
+const indicators = context.data.indicators;
+const active = (indicators?.municipal ?? []).filter(
+  (m) =>
+    m.technical_interventions ||
+    m.events ||
+    m.investment_projects ||
+    m.ordinances ||
+    m.turnation_changes,
+);
+const monthly = indicators?.monthly ?? [];
+const maxEvents = Math.max(...monthly.map((m) => m.events), 1);
+const maxFirstSeen = Math.max(...monthly.map((m) => m.interventions_first_seen), 1);
+const statuses = Object.entries(indicators?.interventions_by_declared_status ?? {}).sort(
+  ([, a], [, b]) => b - a,
+);
+const maxStatus = Math.max(...statuses.map(([, n]) => n), 1);
+const categories: Record<string, number> = {};
+for (const m of indicators?.municipal ?? [])
+  for (const [name, n] of Object.entries(m.events_by_category))
+    categories[name] = (categories[name] || 0) + n;
+const maxCategory = Math.max(...Object.values(categories), 1);
+---
+
+<Base
+  title="Indicatori"
+  description="Indicatori descrittivi su interventi, disservizi, investimenti e ordinanze nei comuni agrigentini."
+>
+  <div class="wrap">
+    <ContextHead
+      eyebrow="Letture aggregate"
+      title="Indicatori"
+      lead="Conteggi e confronti costruiti sullo storico. Misurano ciò che le fonti pubblicano, non la salute della rete."
+      current="/indicatori/"
+    />
+    {indicators ? (
+      <>
+        <div class="stats">
+          <div class="stat">
+            <p class="label">Interventi validati</p>
+            <strong>{indicators.basis.validated_interventions}</strong>
+            <span>base dei tassi per abitante</span>
+          </div>
+          <div class="stat">
+            <p class="label">Eventi validati</p>
+            <strong>{indicators.basis.validated_events}</strong>
+            <span>disservizi e ripristini dichiarati</span>
+          </div>
+          <div class="stat">
+            <p class="label">Comuni con popolazione</p>
+            <strong>{indicators.basis.population_municipalities} / 43</strong>
+            <span>
+              {indicators.basis.population_reference_date
+                ? `residenti al ${formatDate(indicators.basis.population_reference_date)}`
+                : 'tassi per abitante non calcolabili'}
+            </span>
+          </div>
+          <div class="stat">
+            <p class="label">Progetti e ordinanze</p>
+            <strong>
+              {indicators.basis.investment_projects} · {indicators.basis.ordinances}
+            </strong>
+            <span>record di contesto validati</span>
+          </div>
+        </div>
+        <section class="section" aria-labelledby="comuni-title">
+          <h2 id="comuni-title" style="margin-bottom:10px">
+            Per comune
+          </h2>
+          <p class="small muted" style="margin-bottom:18px">
+            Sono elencati i comuni con almeno un’osservazione. Un comune assente non è un comune
+            senza problemi: può non essere coperto dalle fonti.
+          </p>
+          {active.length ? (
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Comune</th>
+                    <th scope="col" class="num">
+                      Interventi
+                    </th>
+                    <th scope="col" class="num">
+                      Ogni 1.000 residenti
+                    </th>
+                    <th scope="col" class="num">
+                      Località ricorrenti
+                    </th>
+                    <th scope="col" class="num">
+                      Disservizi
+                    </th>
+                    <th scope="col" class="num">
+                      Ripristini dichiarati
+                    </th>
+                    <th scope="col" class="num">
+                      Giorni al ripristino
+                    </th>
+                    <th scope="col" class="num">
+                      Variazioni dei turni
+                    </th>
+                    <th scope="col" class="num">
+                      Costo dei progetti
+                    </th>
+                    <th scope="col" class="num">
+                      Ordinanze senza revoca nota
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {active.map((m) => (
+                    <tr>
+                      <th scope="row">
+                        <a href={`/comuni/${municipalitySlug(m.municipality_istat_code)}/`}>
+                          {m.municipality}
+                        </a>
+                      </th>
+                      <td class="num">{m.technical_interventions}</td>
+                      <td class="num">
+                        {m.interventions_per_1000_residents === null
+                          ? '—'
+                          : formatNumber(m.interventions_per_1000_residents)}
+                      </td>
+                      <td class="num">{m.recurring_locations}</td>
+                      <td class="num">{m.events}</td>
+                      <td class="num">{m.confirmed_restorations}</td>
+                      <td class="num">
+                        {m.median_days_to_restoration === null
+                          ? '—'
+                          : `${formatNumber(m.median_days_to_restoration, 1)} (${m.documented_restoration_times})`}
+                      </td>
+                      <td class="num">{m.turnation_changes}</td>
+                      <td class="num">
+                        {m.investment_projects ? formatEuro(m.investment_public_cost_eur) : '—'}
+                      </td>
+                      <td class="num">{m.ordinances_without_known_revocation}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <ContextEmpty title="Nessun comune con osservazioni validate" />
+          )}
+          <p class="small muted" style="margin-top:14px">
+            «—» indica un valore non calcolabile con i dati disponibili, non uno zero. I giorni al
+            ripristino sono la mediana dei soli casi con entrambe le date dichiarate dalla fonte;
+            tra parentesi il numero di casi.
+          </p>
+        </section>
+        <section class="grid-2" aria-label="Andamenti e distribuzioni">
+          <div class="panel">
+            <h2 style="font-size:1.4rem;margin-bottom:26px">Disservizi pubblicati per mese</h2>
+            {monthly.length ? (
+              <ul class="chart-bars wide">
+                {monthly.map((m) => (
+                  <li>
+                    <span>{formatMonth(m.month)}</span>
+                    <span class="bar-track" aria-hidden="true">
+                      <span
+                        class="bar-fill"
+                        style={`display:block;width:${((m.events / maxEvents) * 100).toFixed(1)}%`}
+                      />
+                    </span>
+                    <strong>{m.events}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="muted small">Informazioni non disponibili.</p>
+            )}
+            <p class="small muted" style="margin-top:22px">
+              Per data editoriale della fonte. Più avvisi non significano necessariamente più
+              guasti.
+            </p>
+          </div>
+          <div class="panel">
+            <h2 style="font-size:1.4rem;margin-bottom:26px">Nuovi interventi tecnici per mese</h2>
+            {monthly.length ? (
+              <ul class="chart-bars wide">
+                {monthly.map((m) => (
+                  <li>
+                    <span>{formatMonth(m.month)}</span>
+                    <span class="bar-track" aria-hidden="true">
+                      <span
+                        class="bar-fill"
+                        style={`display:block;width:${((m.interventions_first_seen / maxFirstSeen) * 100).toFixed(1)}%`}
+                      />
+                    </span>
+                    <strong>{m.interventions_first_seen}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="muted small">Informazioni non disponibili.</p>
+            )}
+            <p class="small muted" style="margin-top:22px">
+              Mese in cui Vinnioi ha osservato l’intervento per la prima volta, non data del lavoro.
+            </p>
+          </div>
+          <div class="panel">
+            <h2 style="font-size:1.4rem;margin-bottom:26px">Interventi per stato dichiarato</h2>
+            {statuses.length ? (
+              <ul class="chart-bars wide">
+                {statuses.map(([name, n]) => (
+                  <li>
+                    <span>{name}</span>
+                    <span class="bar-track" aria-hidden="true">
+                      <span
+                        class="bar-fill"
+                        style={`display:block;width:${((n / maxStatus) * 100).toFixed(1)}%`}
+                      />
+                    </span>
+                    <strong>{n}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="muted small">Informazioni non disponibili.</p>
+            )}
+            <p class="small muted" style="margin-top:22px">
+              «Completato» riguarda il lavoro, non la disponibilità dell’acqua.
+            </p>
+          </div>
+          <div class="panel">
+            <h2 style="font-size:1.4rem;margin-bottom:26px">Tipologie di disservizio</h2>
+            {Object.keys(categories).length ? (
+              <ul class="chart-bars wide">
+                {Object.entries(categories).map(([name, n]) => (
+                  <li>
+                    <span>{categoryNames[name] || name}</span>
+                    <span class="bar-track" aria-hidden="true">
+                      <span
+                        class="bar-fill"
+                        style={`display:block;width:${((n / maxCategory) * 100).toFixed(1)}%`}
+                      />
+                    </span>
+                    <strong>{n}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="muted small">Informazioni non disponibili.</p>
+            )}
+            <p class="small muted" style="margin-top:22px">
+              Somma sui comuni esplicitamente citati: un evento su più comuni è contato più volte.
+            </p>
+          </div>
+        </section>
+        <div class="prose">
+          <h2>Limiti di questi indicatori</h2>
+          <ul>
+            {indicators.caveats.map((caveat) => (
+              <li>{caveat}</li>
+            ))}
+          </ul>
+          <p>
+            Le località ricorrenti sono indirizzi con più interventi distinti nello storico: ne
+            pubblichiamo il numero, non l’indirizzo.
+          </p>
+        </div>
+      </>
+    ) : (
+      <ContextEmpty
+        title="Indicatori non ancora pubblicabili"
+        text="Gli indicatori derivano dagli interventi e dagli avvisi dei gestori: restano non pubblicati finché le condizioni di riutilizzo di quelle fonti non sono qualificate."
+      />
+    )}
+  </div>
+</Base>

@@ -34,6 +34,26 @@ import Base from '../layouts/Base.astro';
           'Informazioni e documenti sulle risorse idriche. Unità, periodi e copertura richiedono una lettura distinta dagli eventi locali.',
           'https://www.regione.sicilia.it/',
         ],
+        [
+          'Autorità di Bacino del Distretto Idrografico',
+          'Prospetto mensile dei volumi invasati nelle dighe siciliane. I volumi sono dichiarati al lordo: non indicano l’acqua effettivamente utilizzabile.',
+          'https://www.regione.sicilia.it/istituzioni/regione/strutture-regionali/presidenza-regione/autorita-bacino-distretto-idrografico-sicilia',
+        ],
+        [
+          'SIAS',
+          'Piogge e temperature delle stazioni agrometeorologiche regionali. I valori sono trascritti a mano dai bollettini; non esiste ancora un’acquisizione automatica.',
+          'https://www.sias.regione.sicilia.it/',
+        ],
+        [
+          'OpenCoesione',
+          'Progetti finanziati dalle politiche di coesione. Descrive finanziamenti e avanzamento amministrativo, non l’esecuzione dei lavori.',
+          'https://opencoesione.gov.it/',
+        ],
+        [
+          'Albi pretori dei Comuni',
+          'Ordinanze su potabilità e uso dell’acqua, trascritte una per una. Ogni Comune è una fonte distinta, con condizioni di riutilizzo da verificare separatamente.',
+          '/ordinanze/',
+        ],
       ].map(([name, description, url]) => (
         <article class="panel">
           <h2 style="font-size:1.5rem">{name}</h2>
@@ -41,7 +61,7 @@ import Base from '../layouts/Base.astro';
             {description}
           </p>
           <a href={url} class="text-link">
-            Visita il sito ufficiale
+            {url.startsWith('/') ? 'Vai al registro' : 'Visita il sito ufficiale'}
           </a>
         </article>
       ))}
