@@ -17,6 +17,12 @@ on:
       review:
         type: string
         default: ''
+      reservoir_page:
+        type: string
+        default: ''
+      without_indicators:
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -41,6 +47,8 @@ jobs:
       INITIALIZE: ${{ inputs.initialize }}
       CANDIDATE: ${{ inputs.candidate }}
       REVIEW: ${{ inputs.review }}
+      RESERVOIR_PAGE: ${{ inputs.reservoir_page }}
+      WITHOUT_INDICATORS: ${{ inputs.without_indicators }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

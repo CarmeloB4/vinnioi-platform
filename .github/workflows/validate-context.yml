@@ -1,0 +1,17 @@
+name: Preparazione candidato privato di contesto
+on:
+  workflow_dispatch:
+    inputs:
+      without_indicators:
+        description: Escludi gli indicatori, che richiedono i permessi dei canali operativi
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  operation:
+    uses: ./.github/workflows/production-operation.yml
+    with:
+      operation: prepare-context-publication
+      without_indicators: ${{ inputs.without_indicators == true }}
+    secrets: inherit

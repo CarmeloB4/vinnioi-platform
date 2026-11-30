@@ -42,8 +42,15 @@ jobs:
         run: |
           uv sync --locked
           uv run vinnioi-ops fetch-publication --output "$RUNNER_TEMP/publication"
-          echo "VINNIOI_DATA_PATH=$RUNNER_TEMP/publication/dataset.json" >> "$GITHUB_ENV"
-          echo "VINNIOI_AUTHORIZATION_PATH=$RUNNER_TEMP/publication/authorization.json" >> "$GITHUB_ENV"
+          # Release operativa e di contesto sono indipendenti: si usa ciò che è pubblicato.
+          if [ -f "$RUNNER_TEMP/publication/dataset.json" ]; then
+            echo "VINNIOI_DATA_PATH=$RUNNER_TEMP/publication/dataset.json" >> "$GITHUB_ENV"
+            echo "VINNIOI_AUTHORIZATION_PATH=$RUNNER_TEMP/publication/authorization.json" >> "$GITHUB_ENV"
+          fi
+          if [ -f "$RUNNER_TEMP/publication/context.json" ]; then
+            echo "VINNIOI_CONTEXT_PATH=$RUNNER_TEMP/publication/context.json" >> "$GITHUB_ENV"
+            echo "VINNIOI_CONTEXT_AUTHORIZATION_PATH=$RUNNER_TEMP/publication/context.authorization.json" >> "$GITHUB_ENV"
+          fi
       - run: npm ci
       - run: npm run check && npm run test:web && npm run build
       - name: Deploy solo dopo approvazione environment, nessuna fixture demo
