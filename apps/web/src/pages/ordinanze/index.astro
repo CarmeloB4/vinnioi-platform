@@ -1,0 +1,95 @@
+---
+import Base from '../../layouts/Base.astro';
+import ContextHead from '../../components/ContextHead.astro';
+import ContextEmpty from '../../components/ContextEmpty.astro';
+import { formatDate } from '../../lib/model';
+import {
+  context,
+  municipalityName,
+  municipalitySlug,
+  ordinanceKinds,
+  revokedIds,
+} from '../../lib/context';
+const revoked = revokedIds(context.data);
+const ordinances = [...context.data.ordinances].sort((a, b) =>
+  b.issued_on.localeCompare(a.issued_on),
+);
+const byId = new Map(ordinances.map((o) => [o.ordinance_id, o]));
+---
+
+<Base
+  title="Ordinanze comunali sull’acqua"
+  description="Ordinanze dei Comuni agrigentini su potabilità e uso dell’acqua, con rinvio all’atto originale."
+>
+  <div class="wrap">
+    <ContextHead
+      eyebrow="Atti dei Comuni"
+      title="Ordinanze sull’acqua"
+      lead="Divieti, limitazioni e revoche pubblicati dai Comuni. Riportiamo l’atto: non valutiamo la potabilità."
+      current="/ordinanze/"
+    />
+    <div class="notice" style="margin-bottom:28px">
+      <strong>Questo registro non è completo e non è un avviso sanitario.</strong> Per sapere se
+      un’ordinanza è in vigore fa fede soltanto l’albo pretorio del Comune.
+    </div>
+    {ordinances.length ? (
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Data</th>
+              <th scope="col">Comune</th>
+              <th scope="col">Atto</th>
+              <th scope="col">Provvedimento</th>
+              <th scope="col">Nel registro</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ordinances.map((o) => (
+              <tr>
+                <td>{formatDate(o.issued_on)}</td>
+                <td>
+                  <a href={`/comuni/${municipalitySlug(o.municipality_istat_code)}/`}>
+                    {municipalityName(o.municipality_istat_code)}
+                  </a>
+                </td>
+                <td>
+                  <a href={o.source_url} class="text-link">
+                    n. {o.act_number}
+                  </a>
+                </td>
+                <td>
+                  <span class={`badge ${o.kind === 'revoca' ? 'confirmed' : 'planned'}`}>
+                    {ordinanceKinds[o.kind]}
+                  </span>
+                  <p style="margin-top:8px">{o.title}</p>
+                  {o.scope_note && <p class="small muted">{o.scope_note}</p>}
+                </td>
+                <td>
+                  {o.kind === 'revoca'
+                    ? `Revoca l’atto n. ${byId.get(o.revokes_ordinance_id!)?.act_number ?? 'non presente'}`
+                    : revoked.has(o.ordinance_id)
+                      ? 'Revoca presente nel registro'
+                      : 'Nessuna revoca nota'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <ContextEmpty
+        title="Ordinanze non ancora pubblicabili"
+        text="Le ordinanze entrano nel registro una per una, trascritte da una persona dall’albo pretorio e solo dopo aver qualificato le condizioni di riutilizzo del singolo Comune."
+      />
+    )}
+    <div class="prose">
+      <h2>Come leggere questa pagina</h2>
+      <p>
+        «Nessuna revoca nota» significa che nel registro di Vinnioi non c’è un atto di revoca: il
+        divieto potrebbe essere stato revocato, modificato o superato da un atto che non abbiamo
+        ancora trascritto. La categoria descrive il contenuto dichiarato dal Comune.
+      </p>
+    </div>
+  </div>
+</Base>

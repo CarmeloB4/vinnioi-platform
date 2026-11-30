@@ -1,0 +1,136 @@
+---
+import Base from '../../layouts/Base.astro';
+import ContextHead from '../../components/ContextHead.astro';
+import ContextEmpty from '../../components/ContextEmpty.astro';
+import { formatDate } from '../../lib/model';
+import { context, formatEuro, municipalityName, municipalitySlug } from '../../lib/context';
+const projects = [...context.data.investments].sort(
+  (a, b) => (b.public_cost_eur ?? 0) - (a.public_cost_eur ?? 0),
+);
+const cost = projects.reduce((sum, p) => sum + (p.public_cost_eur ?? 0), 0);
+const paid = projects.reduce((sum, p) => sum + (p.payments_eur ?? 0), 0);
+const towns = new Set(projects.flatMap((p) => p.municipality_istat_codes));
+const reference = projects
+  .map((p) => p.data_reference_date)
+  .filter(Boolean)
+  .sort()
+  .at(-1);
+---
+
+<Base
+  title="Investimenti pubblici"
+  description="Progetti finanziati con le politiche di coesione nei comuni agrigentini, con costo e pagamenti dichiarati."
+>
+  <div class="wrap">
+    <ContextHead
+      eyebrow="Lavori e finanziamenti"
+      title="Investimenti pubblici"
+      lead="I progetti finanziati sul territorio, con costo pubblico e pagamenti dichiarati. Un finanziamento non equivale a un lavoro eseguito."
+      current="/investimenti/"
+    />
+    {projects.length ? (
+      <>
+        <div class="stats">
+          <div class="stat">
+            <p class="label">Progetti nel dataset</p>
+            <strong>{projects.length}</strong>
+            <span>in {towns.size} comuni</span>
+          </div>
+          <div class="stat">
+            <p class="label">Costo pubblico</p>
+            <strong>{formatEuro(cost)}</strong>
+            <span>somma dei costi dichiarati</span>
+          </div>
+          <div class="stat">
+            <p class="label">Pagamenti</p>
+            <strong>{formatEuro(paid)}</strong>
+            <span>{cost ? `${Math.round((paid / cost) * 100)}% del costo pubblico` : ''}</span>
+          </div>
+          <div class="stat">
+            <p class="label">Dati aggiornati al</p>
+            <strong style="font-size:1.4rem">{formatDate(reference)}</strong>
+            <span>data dichiarata dalla fonte</span>
+          </div>
+        </div>
+        <section class="section" aria-labelledby="progetti-title">
+          <h2 id="progetti-title" style="margin-bottom:24px">
+            Progetti
+          </h2>
+          <div class="grid-2">
+            {projects.map((p) => (
+              <article class="panel">
+                <span class="badge technical">{p.declared_status || 'Stato non dichiarato'}</span>
+                <h3 style="margin-top:16px;font-size:1.15rem">{p.title}</h3>
+                <p class="small muted" style="margin-top:10px">
+                  {p.municipality_istat_codes.map((code, index) => (
+                    <>
+                      {index > 0 && ', '}
+                      <a href={`/comuni/${municipalitySlug(code)}/`}>{municipalityName(code)}</a>
+                    </>
+                  ))}
+                  {p.theme_original && ` · ${p.theme_original}`}
+                </p>
+                <dl class="facts">
+                  <div>
+                    <dt>Costo pubblico</dt>
+                    <dd>{formatEuro(p.public_cost_eur)}</dd>
+                  </div>
+                  <div>
+                    <dt>Pagamenti</dt>
+                    <dd>{formatEuro(p.payments_eur)}</dd>
+                  </div>
+                  <div>
+                    <dt>Inizio</dt>
+                    <dd>{formatDate(p.start_date)}</dd>
+                  </div>
+                  <div>
+                    <dt>{p.actual_end_date ? 'Fine dichiarata' : 'Fine prevista'}</dt>
+                    <dd>{formatDate(p.actual_end_date || p.planned_end_date)}</dd>
+                  </div>
+                </dl>
+                {p.public_cost_eur ? (
+                  <div class="meter" style="margin-top:14px">
+                    <span class="bar-track" aria-hidden="true">
+                      <span
+                        class="bar-fill"
+                        style={`display:block;width:${Math.min(((p.payments_eur ?? 0) / p.public_cost_eur) * 100, 100).toFixed(1)}%`}
+                      />
+                    </span>
+                    <span class="small">
+                      {Math.round(((p.payments_eur ?? 0) / p.public_cost_eur) * 100)}% pagato
+                    </span>
+                  </div>
+                ) : null}
+                <p class="small muted" style="margin-top:14px">
+                  {p.cup ? `CUP ${p.cup}` : 'CUP non univoco nella fonte'}
+                  {p.programming_cycle && ` · ${p.programming_cycle}`}
+                </p>
+                <a
+                  href={p.project_url || p.source_url}
+                  class="text-link small"
+                  style="display:inline-block;margin-top:12px"
+                >
+                  Scheda su OpenCoesione
+                </a>
+              </article>
+            ))}
+          </div>
+        </section>
+      </>
+    ) : (
+      <ContextEmpty title="Progetti non ancora pubblicabili" />
+    )}
+    <div class="prose">
+      <h2>Come leggere questa pagina</h2>
+      <p>
+        Stato, costo e pagamenti sono quelli dichiarati dalla fonte alla data indicata. Un progetto
+        «concluso» è concluso sul piano amministrativo: non verifichiamo l’opera né il suo effetto
+        sul servizio. Quando un progetto riguarda più comuni, il costo non è ripartito tra loro.
+      </p>
+      <p>
+        L’elenco comprende i progetti monitorati dalle politiche di coesione, non tutti gli
+        investimenti sul servizio idrico.
+      </p>
+    </div>
+  </div>
+</Base>

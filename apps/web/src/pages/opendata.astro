@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { portal } from '../lib/adapter';
+import { context, contextChannelName } from '../lib/context';
 ---
 
 <Base title="Open data">
@@ -70,6 +71,35 @@ import { portal } from '../lib/adapter';
             </div>
           </article>
         )}
+        {context.mode === 'demo' && (
+          <article class="panel">
+            <span class="badge planned">Solo demo</span>
+            <h3 style="margin-top:20px">Contesto sintetico dimostrativo</h3>
+            <p class="small muted" style="margin-top:14px">
+              Invasi, clima, progetti, ordinanze e indicatori fittizi, nello stesso formato del
+              dataset di contesto.
+            </p>
+            <div class="actions">
+              <a class="btn secondary" href="/api/demo-context.json" download>
+                Scarica demo JSON
+              </a>
+            </div>
+          </article>
+        )}
+        {context.mode === 'production' && context.state === 'ready' && (
+          <article class="panel">
+            <h3>Contesto: invasi, clima, investimenti, ordinanze</h3>
+            <p class="small muted">
+              Dataset separato dagli eventi di servizio, pubblicato con revisione e condizioni
+              verificate per ciascuna fonte.
+            </p>
+            <div class="actions">
+              <a class="btn secondary" href="/api/context.json" download>
+                Scarica JSON
+              </a>
+            </div>
+          </article>
+        )}
         {portal.mode === 'production' && portal.state === 'ready' && (
           <article class="panel">
             <h3>Eventi autorizzati</h3>
@@ -96,6 +126,19 @@ import { portal } from '../lib/adapter';
                   {license.channel.startsWith('siciliacque') ? 'Siciliacque' : 'AICA'}
                 </strong>
                 : {license.attribution} <a href={license.license_url}>Condizioni di riutilizzo</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {context.licenses.length ? (
+        <section aria-labelledby="context-licenses">
+          <h2 id="context-licenses">Condizioni dei dati di contesto</h2>
+          <ul>
+            {context.licenses.map((license) => (
+              <li>
+                <strong>{contextChannelName(license.channel)}</strong>: {license.attribution}{' '}
+                <a href={license.license_url}>Condizioni di riutilizzo</a>
               </li>
             ))}
           </ul>

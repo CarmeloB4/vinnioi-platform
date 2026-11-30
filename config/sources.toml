@@ -114,3 +114,64 @@ reviewed_by = ""
 valid_until = ""
 license_url = ""
 attribution = ""
+
+# Phase 6: fonti di contesto. Stessa regola: tutto false finché una persona non qualifica
+# condizioni, evidenza e scadenza del singolo canale. Le note riportano solo ciò che è
+# stato letto il 30/11/2026, non una valutazione legale.
+
+[regione_invasi]
+url = "https://www.regione.sicilia.it/note-legali"
+checked_on = "2026-11-30"
+acquisition_approved = false
+redistribution_approved = false
+retention_approved = false
+processing_approved = false
+public_access = "observed_public_not_permission"
+qualification_status = "pending"
+evidence_url = ""
+evidence_sha256 = ""
+reviewed_by = ""
+valid_until = ""
+license_url = ""
+attribution = ""
+review = "Note legali del portale: riuso non commerciale con citazione della fonte e contenuto integro, nessuna licenza standard. Qualificare se i volumi estratti e le elaborazioni rientrano in queste condizioni."
+
+[sias_climate]
+url = "https://www.sias.regione.sicilia.it/"
+checked_on = "2026-11-30"
+acquisition_approved = false
+redistribution_approved = false
+retention_approved = false
+processing_approved = false
+public_access = "observed_public_not_permission"
+qualification_status = "pending"
+evidence_url = ""
+evidence_sha256 = ""
+reviewed_by = ""
+valid_until = ""
+license_url = ""
+attribution = ""
+review = "Nessuna condizione di riuso individuata. Host e formati dei bollettini da verificare; solo registro curato, nessun connettore."
+
+[opencoesione_projects]
+url = "https://opencoesione.gov.it/it/opendata/"
+checked_on = "2026-11-30"
+acquisition_approved = false
+redistribution_approved = false
+retention_approved = false
+processing_approved = false
+public_access = "observed_public_not_permission"
+qualification_status = "pending"
+evidence_url = ""
+evidence_sha256 = ""
+reviewed_by = ""
+valid_until = ""
+license_url = ""
+attribution = ""
+review = "La pagina open data non nomina la licenza dei dataset; altre pagine del portale indicano CC BY 4.0 per i dati via API. Verificare su fonte primaria licenza, attribuzione e tracciato corrente del CSV."
+
+# OpenCUP: censita, nessun parser. Ordinanze: un canale per Comune, da aggiungere solo
+# dopo la qualifica del singolo albo pretorio, ad esempio:
+# [ordinances_084001]
+# host = "<host dell'albo pretorio verificato>"
+# ... stessi campi di qualificazione degli altri canali ...

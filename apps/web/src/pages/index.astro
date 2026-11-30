@@ -134,6 +134,48 @@ import { municipalities, formatDate } from '../lib/model';
         ))}
       </div>
     </section>
+    <section class="section" style="border-top:1px solid var(--line)">
+      <div class="section-title">
+        <div>
+          <p class="eyebrow">Oltre gli avvisi</p>
+          <h2>Il contesto intorno ai disservizi.</h2>
+        </div>
+      </div>
+      <div class="grid-2">
+        {[
+          [
+            '/risorse/',
+            'Invasi e clima',
+            'I volumi dichiarati negli invasi e le piogge, mese per mese.',
+          ],
+          [
+            '/investimenti/',
+            'Investimenti pubblici',
+            'Progetti finanziati sul territorio, con costo e pagamenti dichiarati.',
+          ],
+          [
+            '/ordinanze/',
+            'Ordinanze comunali',
+            'Divieti, limitazioni e revoche, con rinvio all’atto del Comune.',
+          ],
+          [
+            '/indicatori/',
+            'Indicatori',
+            'Confronti tra comuni costruiti sullo storico, con i loro limiti.',
+          ],
+        ].map(([href, title, text]) => (
+          <article class="panel">
+            <h3>{title}</h3>
+            <p class="muted small" style="margin-top:12px">
+              {text}
+            </p>
+            <a href={href} class="text-link small" style="display:inline-block;margin-top:16px">
+              Apri la sezione
+            </a>
+          </article>
+        ))}
+      </div>
+    </section>
     <section class="grid-2">
       <article class="panel">
         <p class="eyebrow">Open data</p>

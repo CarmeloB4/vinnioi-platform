@@ -21,6 +21,11 @@ DNS o storage esterno è stato attivato. Licenze operative, obblighi PyMuPDF, bu
 IAM e restore su R2 reale rimangono gate aperti. [Audit](docs/phase5-audit.md) e
 [runbook operativo](docs/production-runbook.md) includono la checklist go-live.
 
+Phase 6 (in revisione): fonti di contesto — invasi, clima, investimenti pubblici e
+ordinanze comunali — e indicatori per comune, in un dataset separato con una propria
+autorizzazione. Vedere [ADR 0006](docs/adr/0006-fonti-di-contesto-e-indicatori.md) e
+[verifica Phase 6](docs/phase6-verifica.md). Anche questi canali restano non approvati.
+
 Vedere [portale, verifica e limiti Phase 4](docs/phase4-web.md),
 [risultati Phase 3](docs/phase3-verifica.md), [revisione](docs/revisione.md),
 [storage](docs/storage.md) e [licenze e sicurezza](docs/licenze-sicurezza.md).

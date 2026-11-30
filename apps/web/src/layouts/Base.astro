@@ -12,8 +12,10 @@ const links = [
   ['/dashboard/', 'Dashboard'],
   ['/comuni/', 'Comuni'],
   ['/mappa/', 'Mappa'],
+  ['/risorse/', 'Risorse'],
   ['/opendata/', 'Open data'],
 ];
+const contextPaths = ['/investimenti/', '/ordinanze/', '/indicatori/'];
 ---
 
 <!doctype html>
@@ -67,7 +69,14 @@ const links = [
         </button>
         <nav class="nav" id="navigazione" aria-label="Navigazione principale">
           {links.map(([href, label]) => (
-            <a href={href} aria-current={path === href ? 'page' : undefined}>
+            <a
+              href={href}
+              aria-current={
+                path === href || (href === '/risorse/' && contextPaths.includes(path))
+                  ? 'page'
+                  : undefined
+              }
+            >
               {label}
             </a>
           ))}
@@ -110,6 +119,15 @@ const links = [
             <ul>
               <li>
                 <a href="/opendata/">Open data</a>
+              </li>
+              <li>
+                <a href="/indicatori/">Indicatori</a>
+              </li>
+              <li>
+                <a href="/investimenti/">Investimenti pubblici</a>
+              </li>
+              <li>
+                <a href="/ordinanze/">Ordinanze comunali</a>
               </li>
               <li>
                 <a href="https://github.com/CarmeloB4/vinnioi-platform">Repository GitHub</a>

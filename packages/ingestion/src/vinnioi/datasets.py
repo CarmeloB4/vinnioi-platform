@@ -21,6 +21,10 @@ QUERIES = {
             "review_decisions",
             "event_correlations",
             "operator_coverage_evidence",
+            "context_records",
+            "context_observations",
+            "context_runs",
+            "population",
         )
     },
     "interventions": "SELECT * FROM interventions ORDER BY intervention_id",

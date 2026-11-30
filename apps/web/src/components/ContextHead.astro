@@ -1,0 +1,29 @@
+---
+import { context } from '../lib/context';
+const { eyebrow, title, lead, current } = Astro.props;
+const sections = [
+  ['/risorse/', 'Invasi e clima'],
+  ['/investimenti/', 'Investimenti'],
+  ['/ordinanze/', 'Ordinanze'],
+  ['/indicatori/', 'Indicatori'],
+];
+---
+
+<header class="page-head">
+  <p class="eyebrow">{eyebrow}</p>
+  <h1>{title}</h1>
+  <p class="lead">{lead}</p>
+</header>
+<nav class="context-nav" aria-label="Sezioni di contesto">
+  {sections.map(([href, label]) => (
+    <a href={href} aria-current={href === current ? 'page' : undefined}>
+      {label}
+    </a>
+  ))}
+</nav>
+{context.mode === 'demo' && (
+  <div class="notice warning" style="margin-bottom:24px">
+    <strong>Valori sintetici.</strong> Invasi, stazioni, progetti e ordinanze di questa pagina sono
+    inventati per mostrare il funzionamento del portale.
+  </div>
+)}

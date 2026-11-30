@@ -1,0 +1,14 @@
+---
+const {
+  title = 'Dati di contesto non ancora pubblicabili',
+  text = 'Questa sezione si popola soltanto con dati reali, verificati e con condizioni di riutilizzo qualificate per la fonte. Nessun valore viene stimato nel frattempo.',
+} = Astro.props;
+---
+
+<div class="empty">
+  <h3>{title}</h3>
+  <p>{text}</p>
+  <a class="text-link small" href="/fonti/" style="display:inline-block;margin-top:16px">
+    Fonti e stato delle verifiche
+  </a>
+</div>

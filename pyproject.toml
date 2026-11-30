@@ -19,6 +19,7 @@ vinnioi = "vinnioi.cli:main"
 vinnioi-ops = "vinnioi.ops_cli:main"
 vinnioi-history = "vinnioi.history_cli:main"
 vinnioi-integrate = "vinnioi.integration_cli:main"
+vinnioi-context = "vinnioi.context_cli:main"
 
 [build-system]
 requires = ["hatchling"]

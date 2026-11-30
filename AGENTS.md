@@ -104,3 +104,23 @@ provenienza, regole di classificazione e blocchi di acquisizione.
 - Cron e gate operativi restano disabilitati fino a PR dedicata con evidenze e prove.
 - Eseguire test S3 offline, guasti/retry/CAS, integrità/retention e gateway oltre alle
   regressioni esistenti. Playwright verifica Chromium, Firefox e WebKit e CSP simulata.
+
+## Phase 6: fonti di contesto e indicatori
+
+- Leggere docs/adr/0006-fonti-di-contesto-e-indicatori.md prima di toccare il contesto.
+- Invasi, clima, investimenti e ordinanze sono contesto dichiarato: non descrivono lo
+  stato del servizio e non vanno correlati causalmente ai disservizi.
+- Il dataset di contesto è separato dallo schema 3: non aggiungere campi di contesto al
+  dataset operativo e non riusare una firma tra i due. Lo schema del database resta 3.
+- I volumi degli invasi sono quelli dichiarati, al lordo: non calcolare volumi utili.
+  Un prospetto con totali, sequenza o titolo incoerenti resta interamente in revisione.
+- Un progetto finanziato non è un lavoro eseguito. Stato, costo e pagamenti restano con
+  la dicitura della fonte; non ripartire il costo tra i comuni di un progetto.
+- Le ordinanze sono trascritte da una persona, con canale ordinances_<ISTAT> e host
+  dichiarato nel registro. Nessun giudizio di potabilità; "nessuna revoca nota" non
+  significa "in vigore".
+- Indicatori: un valore non calcolabile resta null, mai zero. Nessun indirizzo, solo
+  conteggi. Gli indicatori ereditano i permessi dei canali operativi da cui derivano.
+- Nessun connettore per SIAS, OpenCoesione o albi pretori senza formato e condizioni
+  qualificati. Dopo modifiche eseguire scripts/demo_context.py in una directory nuova;
+  con --fixture rigenera apps/web/fixtures/context.synthetic.json.
