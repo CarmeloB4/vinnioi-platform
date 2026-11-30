@@ -62,7 +62,13 @@ test('produzione richiede autorizzazione legata ai byte e per fonte', () => {
     gateway_version: 1,
     privacy_reviewed: true,
     facts_reviewed: true,
-    channels: { aica_communications: { valid_until: '2099-12-31' } },
+    channels: {
+      aica_communications: {
+        valid_until: '2099-12-31',
+        license_url: 'https://example.org/test-license',
+        attribution: 'Attribuzione di collaudo',
+      },
+    },
     approved: true,
     dataset_sha256: createHash('sha256').update(bytes).digest('hex'),
     approved_by: 'revisore-test',
@@ -78,7 +84,9 @@ test('produzione richiede autorizzazione legata ai byte e per fonte', () => {
       .update(canonical(approval) + '\n')
       .digest('hex'),
   };
-  assert.equal(adapt(data, 'production', signed, bytes, key).mode, 'production');
+  const accepted = adapt(data, 'production', signed, bytes, key);
+  assert.equal(accepted.mode, 'production');
+  assert.equal(accepted.licenses?.[0].attribution, 'Attribuzione di collaudo');
   assert.throws(() =>
     adapt(data, 'production', signed, bytes, 'wrong-key-with-at-least-32-characters'),
   );

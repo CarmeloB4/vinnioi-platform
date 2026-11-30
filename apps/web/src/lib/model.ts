@@ -15,7 +15,12 @@ export const municipalities = reference.map((m) => ({
   name: m.municipality,
   slug: slugify(m.municipality),
 }));
-export type Portal = { mode: 'demo' | 'production'; state: 'ready' | 'empty'; data: Dataset };
+export type Portal = {
+  mode: 'demo' | 'production';
+  state: 'ready' | 'empty';
+  data: Dataset;
+  licenses?: { channel: string; license_url: string; attribution: string }[];
+};
 export const categoryNames: Record<string, string> = {
   guasto: 'Guasto',
   interruzione: 'Interruzione',

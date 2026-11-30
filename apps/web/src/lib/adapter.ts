@@ -29,6 +29,7 @@ export function adapt(
   if (mode !== 'demo' && mode !== 'production')
     throw new Error('VINNIOI_MODE deve essere demo o production');
   const data = datasetSchema.parse(raw);
+  let licenses: NonNullable<Portal['licenses']> = [];
   for (const ids of [
     data.recent_events.map((e) => e.event_id),
     data.technical_interventions.map((t) => t.intervention_id),
@@ -46,7 +47,14 @@ export function adapt(
         gateway_version: z.literal(1),
         privacy_reviewed: z.literal(true),
         facts_reviewed: z.literal(true),
-        channels: z.record(z.string(), z.looseObject({ valid_until: z.iso.date() })),
+        channels: z.record(
+          z.string(),
+          z.looseObject({
+            valid_until: z.iso.date(),
+            license_url: z.url().refine((url) => url.startsWith('https://')),
+            attribution: z.string().min(1),
+          }),
+        ),
         signature: z.string().regex(/^[a-f0-9]{64}$/),
         approved: z.literal(true),
         dataset_sha256: z.string().regex(/^[a-f0-9]{64}$/),
@@ -93,6 +101,11 @@ export function adapt(
       throw new Error('Produzione: record non validati');
     if (data.last_update.errors || data.last_update.review_records)
       throw new Error('Produzione: report di qualità non approvato');
+    licenses = Object.entries(approval.channels).map(([channel, value]) => ({
+      channel,
+      license_url: value.license_url,
+      attribution: value.attribution,
+    }));
   }
   // Celle senza date complete non sono mai mostrate come turni operativi, neppure in demo.
   data.turnations = data.turnations.filter(
@@ -105,6 +118,7 @@ export function adapt(
         ? 'ready'
         : 'empty',
     data,
+    licenses,
   };
 }
 export function loadPortal(env: NodeJS.ProcessEnv = process.env): Portal {

@@ -197,7 +197,9 @@ HMAC legato ai byte. Scrive dataset/manifest immutabili nel bucket release, li r
 aggiorna `release.json` con CAS solo dopo integrità verificata. Un errore lascia l'ultima
 release disponibile. Il downloader ricontrolla firma/hash/scadenze e registro corrente;
 una qualificazione cambiata richiede nuova approvazione. Non pubblica automaticamente
-CSV/Parquet integrali o il DB. Il frontend verifica nuovamente la firma nella build.
+CSV/Parquet integrali o il DB. Il frontend verifica nuovamente la firma nella build e riporta soltanto licenze e
+attribuzioni pubbliche firmate in Open data e nel download degli eventi, senza esporre
+manifest privati, identità del revisore o informazioni infrastrutturali.
 
 Il sito è statico: revoche o scadenze successive non cancellano una build già online.
 In caso di revoca ricostruire immediatamente una produzione vuota o ritirare il deploy,
