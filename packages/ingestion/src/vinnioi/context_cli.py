@@ -69,6 +69,8 @@ def acquire_reservoir_tables(page_url: str, registry: dict, *, client=None, now=
     require_permissions(
         registry, "regione_invasi", ["acquisition", "retention", "processing"], now=now
     )
+    if registry["regione_invasi"].get("pdf_parser_verified") is not True:
+        raise PermissionError("Verifica del parser PDF su campioni reali necessaria")
     at = now or datetime.now(UTC)
     session = client or httpx.Client()
     try:

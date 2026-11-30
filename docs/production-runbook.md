@@ -12,10 +12,11 @@ restore. Ove possibile persone diverse approvano pubblicazione e deploy. Non usa
 account condivisi o chiavi personali per job permanenti. Attivare MFA e un password
 manager. Le istruzioni non costituiscono una verifica legale delle licenze.
 
-Prima di installare/distribuire o offrire il parser PDF qualificare AGPL/commerciale
-PyMuPDF e gli obblighi applicabili, oppure sostituirlo con parità verificata. Nessuna
-licenza commerciale è stata comprata; `software_license_reviewed=false` blocca il nuovo
-canale PDF di produzione anche con fonte approvata. MIT del codice invariata.
+PyMuPDF (AGPL/commerciale) è stato sostituito da pdfplumber (MIT); vedere ADR 0007.
+La parità è verificata solo su fixture sintetiche: `pdf_parser_verified=false` blocca i
+canali PDF di produzione (`aica`, `regione_invasi`) anche con fonte approvata. Portarlo a
+true solo dopo aver confrontato a mano l'estrazione con campioni reali autorizzati:
+numero di righe, codici, indirizzi, stati, righe di continuazione e totali. MIT invariata.
 
 Installazione locale:
 
@@ -358,7 +359,7 @@ Nessun piano a pagamento o acquisto autorizzato da questo documento.
 ## 12. Checklist go-live del titolare
 
 - [ ] Evidenze e usi autorizzati per ogni fonte/canale, attribuzione e scadenze in registro.
-- [ ] Obblighi software/PyMuPDF qualificati prima di distribuire o attivare parsing PDF.
+- [ ] Parser PDF (pdfplumber) confrontato con campioni reali autorizzati; `pdf_parser_verified` aggiornato.
 - [ ] Budget approvato, bucket privati, token minimi separati, MFA e seconda copia.
 - [ ] Prova R2 reale autorizzata: CAS, retry, interruzione, restore, retention e IAM negato.
 - [ ] Environment/branch protection, secret HMAC e rotazione verificati; gate approvati.

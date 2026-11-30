@@ -4,7 +4,7 @@ I nomi dei comuni sono voci dell'anagrafica ISTAT e non indicano fatti reali.
 Nessun contenuto di Regione Siciliana, SIAS, OpenCoesione o di un Comune è riprodotto.
 """
 
-import pymupdf
+from vinnioi.minipdf import Page, build
 
 RESERVOIR_URL = (
     "https://www.regione.sicilia.it/system/files/2026-11/0__2026.11.01_A_Tabella_volumi_invasi.pdf"
@@ -44,27 +44,27 @@ def synthetic_reservoir_pdf(
         previous = sum(r[4] for r in rows)
         totals = (current, previous, current - previous, sum(r[5] for r in rows))
     columns = [40, 62, 330, 400, 470, 540, 610, 680]
-    with pymupdf.open() as document:
-        page = document.new_page(width=842, height=595)
-        page.insert_text((40, 24), "FIXTURE SINTETICA - NON SONO DATI REALI", fontsize=9)
-        if title:
-            page.insert_text(
-                (40, 44),
-                f"PROSPETTO VOLUMI INVASATI NELLE DIGHE DELLA SICILIA AL {day} {month} {year}",
-                fontsize=11,
-            )
-        for index, (position, label, capacity, now, before, last_year, usage) in enumerate(rows):
-            if footnote_row == index:
-                label += " (*)"
-            cells = [position, label, *map(_it, (capacity, now, before, now - before, last_year))]
-            for x, text in zip(columns, [*cells, usage], strict=True):
-                page.insert_text((x, 90 + index * 18), text, fontsize=8)
-        if totals:
-            y = 90 + len(rows) * 18
-            page.insert_text((62, y), "TOTALI", fontsize=8)
-            for x, value in zip(columns[3:7], totals, strict=True):
-                page.insert_text((x, y), _it(value), fontsize=8)
-        return document.tobytes(no_new_id=True)
+    page = Page(width=842, height=595)
+    page.text(40, 24, "FIXTURE SINTETICA - NON SONO DATI REALI", 9)
+    if title:
+        page.text(
+            40,
+            44,
+            f"PROSPETTO VOLUMI INVASATI NELLE DIGHE DELLA SICILIA AL {day} {month} {year}",
+            11,
+        )
+    for index, (position, label, capacity, now, before, last_year, usage) in enumerate(rows):
+        if footnote_row == index:
+            label += " (*)"
+        cells = [position, label, *map(_it, (capacity, now, before, now - before, last_year))]
+        for x, text in zip(columns, [*cells, usage], strict=True):
+            page.text(x, 90 + index * 18, text, 8)
+    if totals:
+        y = 90 + len(rows) * 18
+        page.text(62, y, "TOTALI", 8)
+        for x, value in zip(columns[3:7], totals, strict=True):
+            page.text(x, y, _it(value), 8)
+    return build([page])
 
 
 CSV_HEADER = [

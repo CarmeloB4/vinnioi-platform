@@ -387,6 +387,11 @@ def test_hmac_unicode_canonical_vector():
 def test_pdf_parser_license_is_separate_from_source_permission():
     with pytest.raises(PermissionError, match="parser PDF"):
         acquire("aica", registry(), client=Mock())
+    # Il vecchio flag sulla licenza non sblocca più nulla.
+    legacy = registry()
+    legacy["aica"]["software_license_reviewed"] = True
+    with pytest.raises(PermissionError, match="parser PDF"):
+        acquire("aica", legacy, client=Mock())
 
 
 def test_managed_cli_candidate_publication_and_registry_revocation(tmp_path, monkeypatch):

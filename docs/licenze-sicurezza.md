@@ -36,6 +36,11 @@ sanitario del progetto. Calendari programmati non certificano erogazione effetti
 
 ## PyMuPDF e alternative
 
+> Aggiornamento del 30 novembre 2026: PyMuPDF è stato sostituito da pdfplumber (MIT).
+> Vedere `adr/0007-motore-pdf-permissivo.md`. La parità è verificata solo su fixture
+> sintetiche; il gate `pdf_parser_verified` resta chiuso fino al confronto su campioni reali.
+> Il testo seguente descrive la valutazione precedente.
+
 La [documentazione ufficiale PyMuPDF](https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright)
 indica AGPL o licenza commerciale. Mantenere i file Vinnioi sotto MIT non annulla gli
 obblighi della dipendenza. Prima di redistribuire un pacchetto integrato o esporre un

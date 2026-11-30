@@ -4,10 +4,9 @@ import hashlib
 import re
 from datetime import UTC, datetime
 
-import pymupdf
-
 from vinnioi.interventions import Intervention, ParseResult
 from vinnioi.municipalities import normalize
+from vinnioi.pdf import PDF_ERRORS, open_pdf, page_text, page_words
 from vinnioi.quality import NETWORKS, validate_rows
 
 HEADERS = ["pos.", "cod. intervento", "indirizzo", "tipo / rete", "stato", "impatto"]
@@ -38,14 +37,10 @@ def parse_interventions(
     if observed_at.tzinfo is None:
         raise ValueError("Timestamp di osservazione privo di timezone")
     try:
-        if not content.startswith(b"%PDF-") or len(content) > 20_000_000:
-            raise ValueError("Contenuto non PDF o oltre 20 MB")
-        with pymupdf.open(stream=content, filetype="pdf") as document:
-            if document.is_encrypted or not 0 < len(document) <= 100:
-                raise ValueError("PDF cifrato, vuoto o oltre 100 pagine")
+        with open_pdf(content) as document:
             # Ogni pagina deve essere riconosciuta; nessuna assenza dedotta da pagine saltate.
-            for page_index, page in enumerate(document):
-                text = page.get_text()
+            for page_index, page in enumerate(document.pages):
+                text = page_text(page)
                 if not text.strip():
                     result.errors.append(f"page_{page_index + 1}:no_text")
                     continue
@@ -68,9 +63,9 @@ def parse_interventions(
                         area = "extra urbana"
                     if not matches:
                         result.errors.append("municipality_title_mismatch")
-                words = page.get_text("words")
+                words = page_words(page)
                 recognized = 0
-                for table in page.find_tables().tables:
+                for table in page.find_tables():
                     cells = table.rows
                     if not cells:
                         continue
@@ -132,7 +127,7 @@ def parse_interventions(
                         )
                 if recognized != 1:
                     result.errors.append(f"page_{page_index + 1}:expected_one_table")
-    except (ValueError, RuntimeError) as error:
+    except PDF_ERRORS as error:
         result.errors.append(f"pdf_parse_error:{type(error).__name__}")
     if result.expected_rows is None:
         result.errors.append("missing_expected_count")

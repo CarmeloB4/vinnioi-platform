@@ -33,7 +33,8 @@ Il crawl-delay dichiarato viene rispettato. L'adattatore non segue paginazione,
 feed, avvisi o PDF diversi dagli interventi: un cambiamento del markup senza link
 riconosciuti causa errore, non un dataset vuoto di successo.
 
-BeautifulSoup scopre i documenti. PyMuPDF estrae testo ordinato per pagina: non
+BeautifulSoup scopre i documenti. pdfplumber (dal 30 novembre 2026, al posto di PyMuPDF)
+estrae testo ordinato per pagina: non
 ricostruisce tabelle, non effettua OCR e non interpreta date di lavori. Documenti
 cifrati, oltre 100 pagine, non PDF o senza testo causano errore. Nessun singolo
 intervento viene ricavato automaticamente. Prima di costruire un parser tabellare
@@ -54,12 +55,11 @@ chiave: negazioni, previsioni e comunicati riepilogativi generano falsi positivi
 
 ## Licenze delle dipendenze
 
-Il codice Vinnioi rimane MIT. PyMuPDF è distribuito con opzioni AGPL/commerciali:
-https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright
-L'uso come dipendenza non assegna la MIT alla libreria. Prima della distribuzione
-integrata o dell'esposizione di funzionalità server verificare compatibilità e obblighi
-AGPL; valutare un parser alternativo se necessario. Nessuna licenza a pagamento
-acquistata. Questo repository non include binari o documenti di terzi.
+Il codice Vinnioi rimane MIT. Fino al 30 novembre 2026 i PDF erano letti con PyMuPDF
+(AGPL o commerciale); ora il motore è pdfplumber (MIT) su pdfminer.six (MIT), come
+descritto in adr/0007-motore-pdf-permissivo.md. Le licenze delle dipendenze restano
+quelle dei rispettivi autori e non sono state oggetto di verifica legale. Nessuna
+licenza a pagamento acquistata. Questo repository non include binari o documenti di terzi.
 
 ## Estensione Phase 2
 
