@@ -10,6 +10,8 @@ import httpx
 
 from vinnioi.aica import INDEX_URL, discover
 from vinnioi.archive import Archive, encode
+from vinnioi.context_cli import acquire_reservoir_tables, load_manifest
+from vinnioi.context_store import ingest_context, pending_context_reviews
 from vinnioi.datasets import export_datasets
 from vinnioi.events import discover_articles, parse_article
 from vinnioi.integration_cli import INDEXES
@@ -255,6 +257,159 @@ def run_pipeline(
                 json.dumps(
                     {
                         "stage": "pipeline",
+                        "status": "failed",
+                        "error_type": type(error).__name__,
+                        "run_id_hash": run_key,
+                    }
+                )
+            )
+            raise
+
+
+CONTEXT_USES = ["acquisition", "retention", "processing"]
+
+
+def context_channels(batch) -> set[str]:
+    channels = set()
+    if any(table.rows for table in batch.get("reservoir_tables", [])):
+        channels.add("regione_invasi")
+    if batch.get("climate"):
+        channels.add("sias_climate")
+    if batch.get("projects"):
+        channels.add("opencoesione_projects")
+    channels |= {f"ordinances_{row.municipality_istat_code}" for row in batch.get("ordinances", [])}
+    return channels
+
+
+def open_context_review_count(connection):
+    return len(pending_context_reviews(connection))
+
+
+def run_context_pipeline(
+    storage,
+    registry,
+    *,
+    run_id,
+    reservoir_page=None,
+    manifest=None,
+    initialize=False,
+    client=None,
+    observed_at=None,
+    synthetic=False,
+):
+    """Contesto nello stesso archivio transazionale: una sola origine, un solo head.
+
+    reservoir_page acquisisce il comunicato mensile; manifest è un percorso locale con
+    file già legittimamente disponibili all'operatore. Mai entrambi nello stesso run.
+    """
+    if not run_id or len(run_id) > 128:
+        raise ValueError("Run id obbligatorio e limitato a 128 caratteri")
+    if (reservoir_page is None) == (manifest is None):
+        raise ValueError("Indicare il comunicato sugli invasi oppure un manifest locale")
+    if synthetic and manifest is None:
+        raise ValueError("Demo solo offline")
+    origin = "synthetic" if synthetic else "real"
+    if reservoir_page is not None:
+        # Prima di lock, restore e rete: senza permessi non parte nulla.
+        require_permissions(registry, "regione_invasi", CONTEXT_USES)
+        inputs = reservoir_page
+    else:
+        files = sorted(p for p in manifest.parent.rglob("*") if p.is_file())
+        inputs = [[str(p.relative_to(manifest.parent)), sha256(p.read_bytes())] for p in files]
+    archive = Archive(storage)
+    with archive.transaction(), tempfile.TemporaryDirectory(prefix="vinnioi-context-") as root:
+        if archive.state.get("origin", origin) != origin:
+            raise ValueError("Origine archivio incoerente")
+        run_key = sha256(run_id.encode())
+        fingerprint = sha256(
+            encode(
+                {
+                    "kind": "context",
+                    "registry": registry,
+                    "origin": origin,
+                    "inputs": inputs,
+                    "observed_at": observed_at.isoformat() if observed_at else None,
+                }
+            )
+        )
+        if previous := archive.state["runs"].get(run_key):
+            if previous["fingerprint"] != fingerprint:
+                raise ValueError("Run id riusato con input differente")
+            archive.verify(previous["backup_id"])
+            return previous["backup_id"]
+        errors, quarantine = 0, 0
+        try:
+            database = archive.restore_head(Path(root) / "restored")
+            if database is None:
+                if not initialize:
+                    raise ValueError(
+                        "Archivio vuoto: prima inizializzazione esplicita obbligatoria"
+                    )
+                database = Path(root) / "history.duckdb"
+            at = observed_at or datetime.now(UTC)
+            if at.tzinfo is None or at > datetime.now(UTC):
+                raise ValueError("Tempo osservazione non valido")
+            if reservoir_page is not None:
+                batch = dict(
+                    reservoir_tables=acquire_reservoir_tables(
+                        reservoir_page, registry, client=client, now=at
+                    )
+                )
+            else:
+                batch = load_manifest(
+                    json.loads(manifest.read_text()),
+                    manifest.parent,
+                    at=at,
+                    origin=origin,
+                    registry=registry,
+                )
+            if not synthetic:
+                for channel in sorted(context_channels(batch)):
+                    require_permissions(registry, channel, CONTEXT_USES)
+                rows = [
+                    *(r for t in batch.get("reservoir_tables", []) for r in t.rows),
+                    *batch.get("climate", []),
+                    *batch.get("projects", []),
+                    *batch.get("ordinances", []),
+                ]
+                if any("publisher_host_unqualified" in row.issues for row in rows):
+                    raise PermissionError("Editore non qualificato: nessuna conservazione remota")
+            store = Store(database)
+            try:
+                report = ingest_context(
+                    store,
+                    observed_at=at,
+                    run_id=run_id,
+                    data_origin=origin,
+                    registry=registry,
+                    **batch,
+                )
+                snapshot = export_datasets(store, Path(root) / "exports")
+                errors, quarantine = report["errors"], report["review_records"]
+                open_reviews = open_context_review_count(store.connection)
+            finally:
+                store.close()
+            if errors:
+                # Un prospetto incoerente non entra nell'archivio: l'head resta invariato.
+                raise ValueError("Errori di parsing: ultimo snapshot valido invariato")
+            identifier = archive.commit(database, snapshot, run_id, fingerprint, origin=origin)
+            archive.state["open_context_review_records"] = open_reviews
+            archive.state["context_last_success_at"] = datetime.now(UTC).isoformat()
+            archive.record_attempt(
+                status="needs_review" if quarantine else "completed", quarantine=quarantine
+            )
+            return identifier
+        except Exception as error:
+            archive.record_attempt(
+                status="failed",
+                errors=errors or int(isinstance(error, ValueError)),
+                quarantine=quarantine,
+                unreachable=int(isinstance(error, httpx.HTTPError)),
+            )
+            logger.error(
+                json.dumps(
+                    {
+                        "stage": "context_pipeline",
                         "status": "failed",
                         "error_type": type(error).__name__,
                         "run_id_hash": run_key,
