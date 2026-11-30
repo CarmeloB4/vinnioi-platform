@@ -1,0 +1,22 @@
+name: Acquisizione del contesto (invasi, manuale)
+on:
+  workflow_dispatch:
+    inputs:
+      reservoir_page:
+        description: URL del comunicato mensile della Regione sui volumi invasati
+        type: string
+        required: true
+      initialize:
+        type: boolean
+        default: false
+  # Nessuna schedulazione: il comunicato è mensile e l'URL va indicato da una persona.
+permissions:
+  contents: read
+jobs:
+  operation:
+    uses: ./.github/workflows/production-operation.yml
+    with:
+      operation: run-context
+      reservoir_page: ${{ inputs.reservoir_page }}
+      initialize: ${{ inputs.initialize == true }}
+    secrets: inherit

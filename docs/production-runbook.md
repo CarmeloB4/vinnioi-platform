@@ -207,6 +207,43 @@ In caso di revoca ricostruire immediatamente una produzione vuota o ritirare il 
 poi riesaminare copie/cache e condizioni applicabili. Questa procedura è responsabilità
 operativa, non una promessa di revoca in tempo reale.
 
+### Dati di contesto: stesso archivio, release separata
+
+Invasi, clima, investimenti e ordinanze entrano nello stesso archivio transazionale ma
+hanno candidato, revisione, firma e puntatore propri (`context-release.json`). Una
+release non sostituisce né autorizza l'altra, e ne basta una per costruire il sito.
+
+```sh
+# Comunicato mensile sugli invasi (unico connettore remoto), oppure file locali dell'operatore.
+uv run vinnioi-ops run-context --reservoir-page URL_COMUNICATO --run-id invasi-AAAA-MM
+uv run vinnioi-ops run-context --manifest /percorso/privato/manifest.json --run-id contesto-univoco
+
+uv run vinnioi-ops pending-context
+uv run vinnioi-ops review-context --decision /percorso/privato/decisione.json --run-id revisione-univoca
+uv run vinnioi-ops prepare-context-publication --output /percorso/privato/candidato-contesto
+uv run vinnioi-ops publish-context --candidate-sha256 SHA256_CANDIDATO --review /percorso/privato/review.json
+```
+
+Ogni run richiede acquisizione, conservazione ed elaborazione approvate per **ogni**
+canale presente nel batch, comprese le ordinanze del singolo Comune. Un prospetto con
+totali, sequenza o titolo incoerenti interrompe il run e lascia l'head invariato.
+Il manifest locale elenca file che l'operatore ha già ottenuto legittimamente: tutta la
+directory del manifest entra nell'impronta del run, quindi deve contenere solo quei file.
+
+`pending-context` stampa, solo per l'operatore, i record in revisione con hash del
+contenuto, dubbi e fonte. La decisione JSON indica `kind`, `record_id`,
+`content_sha256`, `decision` (approve o reject), `actor`, `reason` e `decided_at`.
+È legata a quella versione del contenuto: se la fonte cambia il record torna in
+revisione. Si possono approvare soltanto dubbi sul singolo record (importi, date, CUP,
+scarti, possibile dato personale escluso dopo lettura). Editore non qualificato e
+incoerenze dell'intero documento non sono approvabili: servono permessi o un documento
+corretto. L'approvazione non riscrive il payload, che conserva il dubbio originale.
+
+Il candidato si prepara solo senza revisioni aperte. `--without-indicators` esclude gli
+indicatori, che richiedono anche i permessi dei canali AICA e Siciliacque da cui
+derivano. `fetch-publication` scarica e riverifica entrambe le release se presenti e
+scrive `context.json` e `context.authorization.json` accanto al dataset operativo.
+
 ## 7. Workflow GitHub distinti
 
 | File | Operazione | Stato iniziale |
@@ -217,6 +254,9 @@ operativa, non una promessa di revoca in tempo reale.
 | `backup-data.yml` | Nuova copia verificata dell'head | Solo manuale, gate false, cron commentato |
 | `publish-data.yml` | Review del candidato e gateway | Manuale protetto, nessun deploy implicito |
 | `integrity-data.yml` | Restore/hash di tutti gli snapshot nel catalogo | Solo manuale, gate false, cron commentato |
+| `acquire-context.yml` | Comunicato mensile sugli invasi nell'archivio | Solo manuale, gate false, nessun cron |
+| `validate-context.yml` | Prepara il candidato privato di contesto | Solo manuale, gate false |
+| `publish-context.yml` | Review del candidato di contesto e gateway | Manuale protetto, nessun deploy implicito |
 | `deploy-pages.yml` | Build produzione vuota o release approvata, poi Pages | Manuale, gate false, environment protetto |
 | `production-operation.yml` | Implementazione riusabile delle operazioni private | Concorrenza comune, nessun artefatto privato |
 | `update-data.yml` | Workflow storico | `if: false`, non riattivare |

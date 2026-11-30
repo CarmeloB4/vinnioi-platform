@@ -11,8 +11,9 @@ import httpx
 
 from vinnioi.archive import encode
 from vinnioi.context_data import context_preview, publish_context
+from vinnioi.context_models import ContextReviewDecision
 from vinnioi.context_sources import ContextFetcher, discover_reservoir_tables
-from vinnioi.context_store import ingest_context
+from vinnioi.context_store import apply_context_review, ingest_context, pending_context_reviews
 from vinnioi.curated import load_climate, load_ordinances, load_population
 from vinnioi.investments import parse_opencoesione_csv
 from vinnioi.permissions import require_permissions
@@ -101,6 +102,11 @@ def main():
     preview.add_argument("--database", type=Path, required=True)
     preview.add_argument("--output", type=Path, required=True)
     preview.add_argument("--without-indicators", action="store_true")
+    pending = sub.add_parser("pending")
+    pending.add_argument("--database", type=Path, required=True)
+    review = sub.add_parser("review")
+    review.add_argument("--database", type=Path, required=True)
+    review.add_argument("--decision", type=Path, required=True)
     publish = sub.add_parser("publish")
     publish.add_argument("--candidate", type=Path, required=True)
     publish.add_argument("--review", type=Path, required=True)
@@ -120,6 +126,19 @@ def main():
         args.output.mkdir(parents=True, exist_ok=True)
         (args.output / "context.json").write_bytes(dataset)
         (args.output / "context.authorization.json").write_bytes(authorization)
+        return
+    if args.command in {"pending", "review"}:
+        if not args.database.is_file():
+            parser.error("Database non esistente")
+        store = Store(args.database)
+        try:
+            if args.command == "review":
+                decision = ContextReviewDecision.model_validate_json(args.decision.read_text())
+                print(apply_context_review(store, decision))
+            else:
+                print(json.dumps(pending_context_reviews(store.connection), indent=2))
+        finally:
+            store.close()
         return
     if args.command == "preview":
         if not args.database.is_file():

@@ -117,6 +117,21 @@ class MunicipalOrdinance(ContextRecord):
         return self
 
 
+class ContextReviewDecision(BaseModel):
+    """Decisione umana su un record di contesto, legata all'esatta versione del contenuto."""
+
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal[
+        "reservoir_reading", "climate_observation", "investment_project", "municipal_ordinance"
+    ]
+    record_id: str = Field(pattern=SHA)
+    content_sha256: str = Field(pattern=SHA)
+    decision: Literal["approve", "reject"]
+    actor: str = Field(min_length=3)
+    reason: str = Field(min_length=10)
+    decided_at: AwareDatetime
+
+
 class Population(BaseModel):
     model_config = ConfigDict(extra="forbid")
     municipality_istat_code: str = Field(pattern=ISTAT)

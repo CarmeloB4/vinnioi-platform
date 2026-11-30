@@ -43,12 +43,17 @@ operativo, ancora in revisione nella PR #5.
 - Il parser dei prospetti (`adb_prospetto_v1`) è scritto sulla struttura letta in un
   prospetto del 2026 e provato solo su PDF sintetici: la prima acquisizione autorizzata
   va confrontata a mano con il documento.
-- I record di contesto in `needs_review` restano nello storico ma non hanno ancora un
-  flusso di decisione come quello degli interventi: escono dalla revisione solo con una
-  nuova osservazione valida o con una regola del parser documentata.
-- Il dataset di contesto non è ancora integrato nell'archivio remoto e nei workflow di
-  pubblicazione della Phase 5 (staging del rilascio, deploy). Il portale lo legge da
-  `VINNIOI_CONTEXT_PATH` e `VINNIOI_CONTEXT_AUTHORIZATION_PATH`; senza, resta vuoto.
+- Aggiornamento del 30 novembre 2026: i record in `needs_review` hanno decisioni
+  append-only legate all'hash del contenuto (`context_schema_version = 2`). Sono
+  approvabili solo i dubbi sul singolo record; editore non qualificato e incoerenze
+  dell'intero documento restano bloccati.
+- Aggiornamento del 30 novembre 2026: il contesto usa lo stesso archivio transazionale
+  e ha release, puntatore e workflow propri (`context-release.json`). Il deploy usa la
+  release operativa, quella di contesto o entrambe, ciascuna riverificata.
+- Il caricamento da manifest locale nell'archivio remoto richiede un operatore con
+  credenziali: non è esposto nei workflow, che accettano solo l'URL del comunicato.
+- La popolazione residente non ha un canale di permesso proprio: va caricata solo da
+  una fonte con licenza verificata, indicandone URL e hash.
 - OpenCUP e ATI AG9 restano censite, senza parser.
 
 Decisione reversibile: rimuovere le tabelle di contesto non tocca lo storico operativo.

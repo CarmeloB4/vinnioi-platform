@@ -42,5 +42,7 @@ stata acquisita, nessun workflow o servizio è stato attivato.
 2. Confrontare a mano la prima estrazione reale del prospetto con il PDF.
 3. Riverificare colonne, separatore e codifica del CSV OpenCoesione corrente.
 4. Scegliere la fonte ISTAT della popolazione residente e registrarne la provenienza.
-5. Integrare il contesto in archivio remoto, rilascio e deploy della Phase 5.
+5. ~~Integrare il contesto in archivio remoto, rilascio e deploy della Phase 5.~~ Fatto
+   il 30 novembre 2026, con revisione append-only dei record; vedere il runbook, sezione 6.
+   Resta da provare su un account R2 reale, come il resto della Phase 5.
 6. Eseguire Playwright su Firefox e WebKit.

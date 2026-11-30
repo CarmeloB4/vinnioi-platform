@@ -129,6 +129,10 @@ provenienza, regole di classificazione e blocchi di acquisizione.
   significa "in vigore".
 - Indicatori: un valore non calcolabile resta null, mai zero. Nessun indirizzo, solo
   conteggi. Gli indicatori ereditano i permessi dei canali operativi da cui derivano.
+- Run, revisioni e release di contesto passano da Archive.transaction e da vinnioi-ops
+  (run-context, review-context, prepare/publish-context). Puntatore e prefissi propri:
+  mai riusare release.json o un manifest operativo. Le decisioni sono append-only e
+  legate all'hash del contenuto; non approvare editori non qualificati o prospetti incoerenti.
 - Nessun connettore per SIAS, OpenCoesione o albi pretori senza formato e condizioni
   qualificati. Dopo modifiche eseguire scripts/demo_context.py in una directory nuova;
   con --fixture rigenera apps/web/fixtures/context.synthetic.json.

@@ -5,6 +5,7 @@ proprio candidato, una propria revisione e un proprio manifest firmato: pubblica
 invasi non richiede e non implica alcuna approvazione dei dati AICA, e viceversa.
 """
 
+import hmac
 import json
 from datetime import UTC, date, datetime
 from typing import Literal
@@ -278,3 +279,34 @@ def publish_context(
     )
     authorization["signature"] = sign_manifest(authorization, key)
     return dataset, encode(authorization)
+
+
+def verify_context_release(dataset: bytes, authorization: bytes, key: bytes, *, now=None):
+    """Firma, hash, scadenze e contratto: stessa verifica in staging, fetch e deploy."""
+    manifest = json.loads(authorization)
+    signature = manifest.pop("signature")
+    if not hmac.compare_digest(signature, sign_manifest(manifest, key)):
+        raise ValueError("Firma del gateway non verificata")
+    if manifest.get("dataset_kind") != "context":
+        raise ValueError("Manifest non relativo al dataset di contesto")
+    if manifest["dataset_sha256"] != sha256(dataset):
+        raise ValueError("Hash dataset non verificato")
+    now = now or datetime.now(UTC)
+    if datetime.fromisoformat(manifest["approved_at"]) > now:
+        raise ValueError("Approvazione futura")
+    for value in manifest["channels"].values():
+        if date.fromisoformat(value["valid_until"]) < now.date():
+            raise PermissionError("Autorizzazione scaduta")
+    raw = json.loads(dataset)
+    if raw.get("publication_approved") is not True:
+        raise ValueError("Dataset non approvato")
+    raw["publication_approved"] = False
+    registry = {
+        channel: {"host": value["host"]}
+        for channel, value in manifest["channels"].items()
+        if "host" in value
+    }
+    _, channels = validate_context_candidate(raw, registry, now=now)
+    if channels - set(manifest["channels"]):
+        raise PermissionError("Canale del dataset senza permesso nel manifest")
+    return manifest
