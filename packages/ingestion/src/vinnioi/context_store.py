@@ -46,13 +46,50 @@ def initialize_context(connection):
             reference_date DATE NOT NULL, source_url VARCHAR NOT NULL,
             document_hash VARCHAR NOT NULL, data_origin VARCHAR NOT NULL);
     """)
-    if not connection.execute("SELECT version FROM context_schema_version").fetchall():
-        connection.execute("INSERT INTO context_schema_version VALUES (1)")
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS context_review_decisions(
+            decision_id VARCHAR PRIMARY KEY, kind VARCHAR NOT NULL, record_id VARCHAR NOT NULL,
+            content_sha256 VARCHAR NOT NULL, decision VARCHAR NOT NULL, actor VARCHAR NOT NULL,
+            reason VARCHAR NOT NULL, decided_at TIMESTAMPTZ NOT NULL);
+        ALTER TABLE context_records ADD COLUMN IF NOT EXISTS content_sha256 VARCHAR;
+    """)
+    version = connection.execute("SELECT max(version) FROM context_schema_version").fetchone()[0]
+    if version not in (None, 1, 2):
+        raise ValueError("Versione dello schema di contesto non supportata")
+    if version != 2:
+        # 1 -> 2: hash del contenuto per legare le decisioni di revisione a una versione.
+        for kind, record_id, raw in connection.execute(
+            "SELECT kind, record_id, payload FROM context_records WHERE content_sha256 IS NULL"
+        ).fetchall():
+            connection.execute(
+                "UPDATE context_records SET content_sha256=? WHERE kind=? AND record_id=?",
+                [content_sha256(json.loads(raw)), kind, record_id],
+            )
+        connection.execute("DELETE FROM context_schema_version")
+        connection.execute("INSERT INTO context_schema_version VALUES (2)")
     for source_id, name in SOURCE_NAMES.items():
         connection.execute(
             "INSERT INTO sources VALUES (?, ?, NULL, false, false) ON CONFLICT DO NOTHING",
             [source_id, name],
         )
+
+
+def content_sha256(payload: dict) -> str:
+    """Hash del contenuto dichiarato, senza i campi che cambiano a ogni acquisizione."""
+    return digest({k: v for k, v in payload.items() if k not in VOLATILE})
+
+
+# Dubbi che una persona può sciogliere confrontando il record con il documento.
+# Editore non qualificato e incoerenze dell'intero documento non sono approvabili.
+APPROVABLE = (
+    "delta_mismatch",
+    "volume_above_capacity",
+    "payments_exceed_cost",
+    "invalid_amount:",
+    "invalid_date:",
+    "cup_not_single",
+    "possible_personal_data",
+)
 
 
 def _origins(connection) -> set[str]:
@@ -213,20 +250,24 @@ def _store(connection, kind, record_id, row, run_id, at, channel):
         ],
     )
     old = connection.execute(
-        "SELECT first_seen_at, payload FROM context_records WHERE kind=? AND record_id=?",
+        """SELECT first_seen_at, payload, content_sha256 FROM context_records
+        WHERE kind=? AND record_id=?""",
         [kind, record_id],
     ).fetchone()
 
-    def content(value):
-        return {k: v for k, v in value.items() if k not in VOLATILE}
-
-    change = (
-        "new"
-        if old is None
-        else "known"
-        if content(json.loads(old[1])) == content(payload)
-        else "changed"
-    )
+    sha = content_sha256(payload)
+    change = "new" if old is None else "known" if old[2] == sha else "changed"
+    status = row.validation_status
+    if (
+        status == "needs_review"
+        and connection.execute(
+            """SELECT 1 FROM context_review_decisions WHERE kind=? AND record_id=?
+           AND content_sha256=? AND decision='approve'""",
+            [kind, record_id, sha],
+        ).fetchone()
+    ):
+        # Stesso contenuto già approvato da una persona: la decisione resta valida.
+        status = "validated"
     # La proiezione corrente è sostituita; ogni versione osservata resta nello storico.
     connection.execute(
         "DELETE FROM context_records WHERE kind=? AND record_id=?", [kind, record_id]
@@ -242,7 +283,8 @@ def _store(connection, kind, record_id, row, run_id, at, channel):
             reference_date=getattr(row, "reference_date", None)
             or getattr(row, "issued_on", None)
             or getattr(row, "data_reference_date", None),
-            validation_status=row.validation_status,
+            validation_status=status,
+            content_sha256=sha,
             first_seen_at=old[0] if old else row.acquired_at,
             last_seen_at=at,
             payload=payload,
@@ -275,3 +317,81 @@ def context_rows(connection, kind: str, *, validated_only: bool = True) -> list[
         json.loads(raw) | {"channel": channel}
         for raw, channel in connection.execute(query + " ORDER BY record_id", [kind]).fetchall()
     ]
+
+
+def pending_context_reviews(connection) -> list[dict]:
+    """Record in revisione senza decisione sulla versione corrente. Output privato."""
+    rows = connection.execute("""SELECT c.kind, c.record_id, c.content_sha256, c.payload
+        FROM context_records c WHERE c.validation_status='needs_review' AND NOT EXISTS (
+            SELECT 1 FROM context_review_decisions d WHERE d.kind=c.kind
+            AND d.record_id=c.record_id AND d.content_sha256=c.content_sha256)
+        ORDER BY c.kind, c.record_id""").fetchall()
+    result = []
+    for kind, record_id, sha, raw in rows:
+        payload = json.loads(raw)
+        issues = payload["issues"]
+        result.append(
+            dict(
+                kind=kind,
+                record_id=record_id,
+                content_sha256=sha,
+                issues=issues,
+                approvable=bool(issues) and all(i.startswith(APPROVABLE) for i in issues),
+                source_url=payload["source_url"],
+            )
+        )
+    return result
+
+
+def apply_context_review(store, decision, *, now=None) -> str:
+    connection = store.connection
+    initialize_context(connection)
+    if decision.decided_at > (now or datetime.now(decision.decided_at.tzinfo)):
+        raise ValueError("Decisione futura")
+    identifier = digest(decision.model_dump(mode="json"))
+    if connection.execute(
+        "SELECT 1 FROM context_review_decisions WHERE decision_id=?", [identifier]
+    ).fetchone():
+        return identifier
+    found = connection.execute(
+        """SELECT validation_status, content_sha256, payload FROM context_records
+           WHERE kind=? AND record_id=?""",
+        [decision.kind, decision.record_id],
+    ).fetchone()
+    if not found:
+        raise ValueError("Record di contesto inesistente")
+    status, sha, raw = found
+    if sha != decision.content_sha256:
+        raise ValueError("Il record è cambiato: decisione riferita a un'altra versione")
+    if connection.execute(
+        """SELECT 1 FROM context_review_decisions
+           WHERE kind=? AND record_id=? AND content_sha256=?""",
+        [decision.kind, decision.record_id, sha],
+    ).fetchone():
+        raise ValueError("Versione già decisa: le decisioni sono append-only")
+    if status != "needs_review":
+        raise ValueError("Il record non è in revisione")
+    issues = json.loads(raw)["issues"]
+    if decision.decision == "approve" and not (
+        issues and all(issue.startswith(APPROVABLE) for issue in issues)
+    ):
+        raise PermissionError("Dubbio non risolvibile con una revisione del singolo record")
+    connection.execute("BEGIN TRANSACTION")
+    try:
+        _insert(
+            connection,
+            "context_review_decisions",
+            dict(decision_id=identifier, **decision.model_dump(mode="json")),
+        )
+        if decision.decision == "approve":
+            # Il payload conserva dubbi e stato originali: cambia solo la proiezione.
+            connection.execute(
+                """UPDATE context_records SET validation_status='validated'
+                   WHERE kind=? AND record_id=?""",
+                [decision.kind, decision.record_id],
+            )
+        connection.execute("COMMIT")
+    except Exception:
+        connection.execute("ROLLBACK")
+        raise
+    return identifier

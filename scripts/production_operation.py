@@ -19,6 +19,19 @@ elif operation == "publish":
     review = Path(os.environ["RUNNER_TEMP"]) / "review.json"
     review.write_text(os.environ["REVIEW"])
     command += ["--candidate-sha256", os.environ["CANDIDATE"], "--review", str(review)]
+elif operation == "run-context":
+    # Unico input remoto ammesso: l'URL del comunicato, verificato dall'allowlist del canale.
+    command += ["--reservoir-page", os.environ["RESERVOIR_PAGE"], "--run-id", run_id]
+    if os.environ.get("INITIALIZE") == "true":
+        command += ["--initialize"]
+elif operation == "prepare-context-publication":
+    command += ["--output", str(Path(os.environ["RUNNER_TEMP"]) / "context-candidate")]
+    if os.environ.get("WITHOUT_INDICATORS") == "true":
+        command += ["--without-indicators"]
+elif operation == "publish-context":
+    review = Path(os.environ["RUNNER_TEMP"]) / "review.json"
+    review.write_text(os.environ["REVIEW"])
+    command += ["--candidate-sha256", os.environ["CANDIDATE"], "--review", str(review)]
 elif operation != "integrity":
     raise ValueError("Operazione non qualificata")
 subprocess.run(command, check=True)
