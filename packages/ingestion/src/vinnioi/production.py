@@ -51,8 +51,9 @@ class ProductionPDFFetcher(RetryRead, Fetcher):
 
 def acquire(channel, registry, *, client=None, limit=1):
     require_permissions(registry, channel, ["acquisition", "retention", "processing"])
-    if channel == "aica" and registry[channel].get("software_license_reviewed") is not True:
-        raise PermissionError("Qualificazione della licenza del parser PDF necessaria")
+    if channel == "aica" and registry[channel].get("pdf_parser_verified") is not True:
+        # Il motore PDF è cambiato: serve un confronto umano su campioni reali autorizzati.
+        raise PermissionError("Verifica del parser PDF su campioni reali necessaria")
     if limit not in range(1, 6):
         raise ValueError("Acquisizione limitata a 1-5 documenti per run")
     if channel != "aica" and channel not in CHANNELS:

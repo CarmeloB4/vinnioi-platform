@@ -105,6 +105,14 @@ provenienza, regole di classificazione e blocchi di acquisizione.
 - Eseguire test S3 offline, guasti/retry/CAS, integrità/retention e gateway oltre alle
   regressioni esistenti. Playwright verifica Chromium, Firefox e WebKit e CSP simulata.
 
+## Motore PDF
+
+- Leggere docs/adr/0007-motore-pdf-permissivo.md. Il motore è pdfplumber (MIT): non
+  reintrodurre PyMuPDF o altre dipendenze AGPL. L'accesso al motore passa solo da pdf.py.
+- Le fixture PDF si generano con minipdf.py; nessun PDF di terzi nel repository.
+- pdf_parser_verified resta false finché l'estrazione non è confrontata a mano con
+  campioni reali autorizzati. Non portarlo a true sulla base dei soli test sintetici.
+
 ## Phase 6: fonti di contesto e indicatori
 
 - Leggere docs/adr/0006-fonti-di-contesto-e-indicatori.md prima di toccare il contesto.

@@ -10,10 +10,9 @@ import re
 import unicodedata
 from datetime import date, datetime
 
-import pymupdf
-
 from vinnioi.context_models import ReservoirReading, ReservoirTable
 from vinnioi.interventions import ValidationStatus, digest
+from vinnioi.pdf import PDF_ERRORS, open_pdf, page_words
 
 MONTHS = {
     name: index
@@ -46,17 +45,16 @@ def _number(value: str) -> float:
 
 def _lines(content: bytes, max_pages: int = 6) -> list[str]:
     """Ricompone le righe per baseline: le celle di una tabella non seguono l'ordine del testo."""
-    if not content.startswith(b"%PDF-"):
-        raise ValueError("Il contenuto non è un PDF")
-    with pymupdf.open(stream=content, filetype="pdf") as document:
-        if document.is_encrypted or len(document) > max_pages:
-            raise ValueError("PDF cifrato o troppo esteso per un prospetto mensile")
-        lines = []
-        for page in document:
-            rows: dict[int, list[tuple[float, str]]] = {}
-            for x0, _y0, _x1, y1, word, *_ in page.get_text("words"):
-                rows.setdefault(round(y1 / 3), []).append((x0, word))
-            lines += [" ".join(w for _, w in sorted(rows[key])) for key in sorted(rows)]
+    lines = []
+    try:
+        with open_pdf(content, max_pages=max_pages) as document:
+            for page in document.pages:
+                rows: dict[int, list[tuple[float, str]]] = {}
+                for x0, _top, _x1, bottom, word in page_words(page):
+                    rows.setdefault(round(bottom / 3), []).append((x0, word))
+                lines += [" ".join(w for _, w in sorted(rows[key])) for key in sorted(rows)]
+    except PDF_ERRORS as error:
+        raise ValueError("Il contenuto non è un PDF leggibile di un prospetto mensile") from error
     if not lines:
         raise ValueError("PDF senza testo: necessaria revisione/OCR, nessuna lettura generata")
     return lines

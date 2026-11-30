@@ -164,7 +164,6 @@ La MIT non si estende ai contenuti delle fonti o alle dipendenze.
 L’anagrafica deriva da ISTAT, CC BY 4.0: attribuzione e hash in
 `packages/ingestion/src/vinnioi/resources/municipalities.provenance.json`. I confini statistici ISTAT 2026 sono distribuiti sotto CC BY 4.0, con attribuzione
 e hash in `apps/web/public/data/municipalities.provenance.json`. I documenti operativi di terzi
-non sono distribuiti. PyMuPDF ha condizioni AGPL/commerciali: prima di distribuire una
-soluzione che lo incorpora o di esporre servizi basati su di esso, verificare gli
-obblighi applicabili (vedere docs/architettura.md). Nessuna licenza commerciale è
-stata acquistata. Le fixture sono sintetiche.
+non sono distribuiti. I PDF sono letti con pdfplumber (MIT), che ha sostituito PyMuPDF
+(AGPL/commerciale): vedere docs/adr/0007-motore-pdf-permissivo.md. Il parser va ancora
+confrontato con campioni reali autorizzati. Le fixture sono sintetiche.

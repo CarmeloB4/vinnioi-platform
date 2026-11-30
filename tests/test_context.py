@@ -224,8 +224,12 @@ def test_authorized_acquisition_respects_robots_and_allowlist(monkeypatch):
         return httpx.Response(200, content=pdf)
 
     client = httpx.Client(transport=httpx.MockTransport(handler))
-    registry = {"regione_invasi": approved()}
+    unverified = {"regione_invasi": approved()}
     now = datetime(2026, 11, 20, 12, tzinfo=UTC)
+    with pytest.raises(PermissionError, match="parser PDF"):
+        acquire_reservoir_tables(PAGE, unverified, client=client, now=now)
+    assert seen == []
+    registry = {"regione_invasi": approved(pdf_parser_verified=True)}
     tables = acquire_reservoir_tables(PAGE, registry, client=client, now=now)
     assert len(tables) == 1 and tables[0].complete and tables[0].rows[0].data_origin == "real"
     assert seen == ["https://www.regione.sicilia.it/robots.txt", PAGE, RESERVOIR_URL]

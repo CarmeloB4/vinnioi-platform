@@ -7,11 +7,11 @@ from datetime import UTC, datetime
 import duckdb
 import httpx
 import polars as pl
-import pymupdf
 import pytest
 from pydantic import ValidationError
 from vinnioi.aica import INDEX_URL, allowed_url, discover, document_id
 from vinnioi.export import export_records
+from vinnioi.minipdf import Page, build
 from vinnioi.models import Category, Record
 from vinnioi.pdf import extract_pdf
 from vinnioi.transport import Fetcher
@@ -58,18 +58,15 @@ def test_allowlist(url):
 
 
 def test_pdf_extract_and_empty_rejection():
-    with pymupdf.open() as doc:
-        page = doc.new_page()
-        page.insert_text((50, 50), "TEST SINTETICO - intervento previsto, nessun ripristino")
-        raw = doc.tobytes()
+    page = Page()
+    page.text(50, 50, "TEST SINTETICO - intervento previsto, nessun ripristino")
+    raw = build([page])
     parsed = extract_pdf(raw)
     assert "TEST SINTETICO" in parsed.pages[0]
     assert parsed.content_sha256 == hashlib.sha256(raw).hexdigest()
-    with pymupdf.open() as doc:
-        doc.new_page()
-        blank = doc.tobytes()
+    blank = build([Page()])
     for bad in [blank, b"<html>errore</html>", b"%PDF-rotto"]:
-        with pytest.raises((ValueError, pymupdf.FileDataError)):
+        with pytest.raises(ValueError):
             extract_pdf(bad)
     with pytest.raises(ValueError):
         extract_pdf(raw, max_pages=0)
@@ -143,3 +140,56 @@ def test_cli_blocked_before_network(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as error:
         main()
     assert error.value.code == 2
+
+
+def test_fixture_writer_is_deterministic_and_reads_back_text_and_tables():
+    from vinnioi.pdf import open_pdf, page_text, page_words
+
+    page = Page(width=300, height=200)
+    page.text(20, 30, "Città (prova) 1° caffè \\ fine", 10)
+    page.rect(20, 50, 120, 90)
+    page.rect(120, 50, 220, 90)
+    page.text(24, 64, "SINISTRA", 8)
+    page.text(124, 64, "DESTRA", 8)
+    raw = build([page, Page()])
+    assert raw == build([page, Page()])
+    with open_pdf(raw) as document:
+        assert len(document.pages) == 2
+        assert "Città (prova) 1° caffè \\ fine" in page_text(document.pages[0])
+        (table,) = document.pages[0].find_tables()
+        assert [tuple(map(round, cell)) for cell in table.rows[0].cells] == [
+            (20, 50, 120, 90),
+            (120, 50, 220, 90),
+        ]
+        assert [w[4] for w in page_words(document.pages[0])][-2:] == ["SINISTRA", "DESTRA"]
+    with pytest.raises(UnicodeEncodeError):
+        Page().text(0, 0, "東京")
+
+
+def test_overflowing_cell_text_is_not_merged_with_the_next_cell():
+    from datetime import UTC, datetime
+
+    from vinnioi.synthetic import synthetic_pdf, synthetic_row
+    from vinnioi.table_parser import parse_interventions
+
+    # "FORNITURA RIPRISTINATA" sborda dalla cella dello stato su quella dell'impatto.
+    result = parse_interventions(
+        synthetic_pdf([[synthetic_row(status="FORNITURA RIPRISTINATA")]]),
+        source_url="https://www.aicaonline.it/interventi_programmati/interventi_agrigento.pdf",
+        municipality="Agrigento",
+        observed_at=datetime(2026, 1, 2, tzinfo=UTC),
+        data_origin="synthetic",
+    )
+    assert result.complete and result.rows[0].reported_status == "FORNITURA RIPRISTINATA"
+
+
+def test_pdf_engine_rejects_oversized_and_truncated_documents():
+    from vinnioi.pdf import open_pdf
+
+    raw = build([Page()])
+    with pytest.raises(ValueError), open_pdf(raw, max_bytes=10):
+        pass
+    with pytest.raises(ValueError), open_pdf(raw[: len(raw) // 2]) as document:
+        document.pages[0].extract_text()
+    with pytest.raises(ValueError), open_pdf(build([Page(), Page()]), max_pages=1):
+        pass
