@@ -53,6 +53,25 @@ ATI e Regione non hanno un connettore operativo implementato. Non abilitarli sim
 un canale diverso. Robots è verificato dal connettore a ogni run; divieto, redirect o
 formato incerto arrestano il lavoro. Non aggirare protezioni, 429 o divieti.
 
+### Collaudo dei parser su campioni reali
+
+Prima di qualificare l'acquisizione si possono collaudare i parser su pochi documenti,
+senza toccare archivio o storico (ADR 0008). Il titolare approva il campionamento per
+canale in `config/sources.toml`, con nome e data; l'approvazione scade dopo 30 giorni.
+
+```sh
+uv run vinnioi-sample collect --output ~/vinnioi-campioni/AAAA-MM-GG \
+  --channel aica --channel aica_turnations --channel aica_communications --limit 3
+uv run vinnioi-sample report --input ~/vinnioi-campioni/AAAA-MM-GG
+uv run --with "pymupdf>=1.26,<2" python scripts/compare_pdf_engines.py --input ~/vinnioi-campioni/AAAA-MM-GG
+```
+
+La directory deve essere nuova e fuori da ogni repository. Il rapporto e il confronto
+tra motori contengono solo conteggi, codici di errore e struttura: si possono
+condividere. I documenti scaricati no: restano in locale e vanno cancellati a collaudo
+concluso. Portare `pdf_parser_verified` a true solo dopo aver controllato a mano, sul
+documento, che righe, codici, stati e totali corrispondano.
+
 ## 3. Cloudflare R2 — operazioni manuali del titolare
 
 Consultare [R2/S3](https://developers.cloudflare.com/r2/api/s3/api/) e
