@@ -81,7 +81,9 @@ richiedere l'attivazione del prodotto R2 nell'account e condizioni di pagamento:
    integrità, retention e permessi negati. Non usare gli stessi prefissi dei reali.
    Il factory di produzione usa `private/real`; il test SDK usa `private/synthetic`.
 
-L'adapter non crea risorse e non disabilita TLS. Ogni oggetto deve essere <=256 MiB;
+L'adapter non crea risorse e non disabilita TLS. Il backend locale imposta la radice
+privata a 0700 e scrive gli oggetti con permessi 0600; le directory candidate/release
+sono create a 0700. Usare directory dedicate, non cartelle condivise o la home come radice. Ogni oggetto deve essere <=256 MiB;
 nessun multipart. Se DuckDB o un export supera il limite, fermare il run e progettare
 streaming/multipart con nuovi test, senza aumentare il limite arbitrariamente.
 

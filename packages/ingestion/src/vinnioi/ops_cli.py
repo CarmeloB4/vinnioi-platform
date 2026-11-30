@@ -100,7 +100,7 @@ def fetch_release(storage, output, key, *, registry=None):
     if registry is not None and manifest["registry_sha256"] != sha256(encode(registry)):
         raise PermissionError("Qualificazione cambiata: nuova approvazione necessaria")
     # Directory nuova: nessuna coppia dataset/manifest parzialmente sovrascritta.
-    output.mkdir(parents=True, exist_ok=False)
+    output.mkdir(mode=0o700, parents=True, exist_ok=False)
     (output / "dataset.json").write_bytes(dataset)
     (output / "authorization.json").write_bytes(authorization)
     return identifier
@@ -274,7 +274,7 @@ def main():
                         }
                     ),
                 )
-                args.output.mkdir(parents=True, exist_ok=False)
+                args.output.mkdir(mode=0o700, parents=True, exist_ok=False)
                 (args.output / "candidate.json").write_bytes(candidate)
                 (args.output / "review.template.json").write_bytes(
                     encode(

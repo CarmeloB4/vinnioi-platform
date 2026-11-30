@@ -45,6 +45,10 @@ def sha256(value: bytes) -> str:
 
 
 class LocalObjects(LocalStorage):
+    def __init__(self, root):
+        super().__init__(root)
+        self.root.chmod(0o700)
+
     @contextmanager
     def _lock(self):
         with (self.root / ".object-lock").open("a") as lock:
@@ -212,12 +216,25 @@ def storage_from_env(env=None, *, publishable=False) -> ObjectStorage:
         raise PermissionError("Storage remoto non autorizzato")
     endpoint = env["VINNIOI_S3_ENDPOINT"]
     url = urlsplit(endpoint)
-    if url.scheme != "https" or url.username or url.password or url.query or url.fragment:
+    if (
+        url.scheme != "https"
+        or not url.netloc
+        or url.username
+        or url.password
+        or url.query
+        or url.fragment
+        or url.path not in {"", "/"}
+    ):
         raise ValueError("Endpoint S3 deve usare HTTPS senza credenziali nella URL")
     private_bucket = env["VINNIOI_PRIVATE_BUCKET"]
     bucket = env["VINNIOI_PUBLICATION_BUCKET"] if publishable else private_bucket
     if publishable and bucket == private_bucket:
         raise ValueError("Archivio privato e pubblicazione richiedono bucket separati")
+    if (
+        not env.get("AWS_ACCESS_KEY_ID", "").strip()
+        or not env.get("AWS_SECRET_ACCESS_KEY", "").strip()
+    ):
+        raise ValueError("Credenziali S3 esplicite non vuote obbligatorie")
     client = boto3.client(
         "s3",
         endpoint_url=endpoint,

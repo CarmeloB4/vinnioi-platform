@@ -111,6 +111,9 @@ def run(objects, *, run_id="test-1", at=AT, body=None, initialize=True):
 
 def test_immutable_objects_and_cas(objects):
     objects.put("example/data", b"uno")
+    if isinstance(objects, LocalObjects):
+        assert objects.root.stat().st_mode & 0o777 == 0o700
+        assert (objects.root / "example/data").stat().st_mode & 0o777 == 0o600
     objects.put("example/data", b"uno")
     with pytest.raises(Conflict):
         objects.put("example/data", b"due")
@@ -200,7 +203,7 @@ def test_failed_backup_never_changes_head(objects, monkeypatch):
     assert json.loads(objects.get("control.json"))["head"] == head
 
 
-def test_permissions_fail_closed_before_network():
+def test_permissions_fail_closed_before_network(monkeypatch):
     client = Mock()
     with pytest.raises(PermissionError):
         acquire("aica_communications", {}, client=client)
@@ -215,6 +218,20 @@ def test_permissions_fail_closed_before_network():
         require_permissions(value, "aica_communications", ["redistribution"])
     with pytest.raises(PermissionError):
         storage_from_env({"VINNIOI_STORAGE": "s3"})
+    sdk = Mock()
+    monkeypatch.setattr("vinnioi.object_storage.boto3.client", sdk)
+    with pytest.raises(ValueError, match="Credenziali"):
+        storage_from_env(
+            {
+                "VINNIOI_STORAGE": "s3",
+                "VINNIOI_REMOTE_STORAGE_APPROVED": "true",
+                "VINNIOI_S3_ENDPOINT": "https://example.org",
+                "VINNIOI_PRIVATE_BUCKET": "private",
+                "AWS_ACCESS_KEY_ID": "",
+                "AWS_SECRET_ACCESS_KEY": "",
+            }
+        )
+    sdk.assert_not_called()
 
 
 def test_bounded_retries_and_no_retry_on_robots_or_429():
