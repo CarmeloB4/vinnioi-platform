@@ -141,7 +141,7 @@ def run_pipeline(
                 raise ValueError("Run id riusato con input differente")
             archive.verify(previous["backup_id"])
             return previous["backup_id"]
-        errors, quarantine = 0, 0
+        errors, quarantine, fatal = 0, 0, False
         try:
             logger.info(
                 json.dumps({"stage": "restore", "status": "started", "run_id_hash": run_key})
@@ -186,8 +186,10 @@ def run_pipeline(
                         for url, name, body in documents
                     ]
                     report = store.ingest(parsed, observed_at=at, run_id=run_id, data_origin=origin)
+                    # Un PDF illeggibile non ferma gli altri comuni; nessuno leggibile sì.
+                    fatal = not any(result.complete for *_, result in parsed)
                 else:
-                    events, calendars = [], []
+                    events, calendars, input_errors = [], [], []
                     for url, _, body in documents:
                         if channel == "aica_turnations":
                             calendars.append(
@@ -196,13 +198,20 @@ def run_pipeline(
                                 )
                             )
                         else:
-                            event = parse_article(
-                                body,
-                                source_id=CHANNELS[channel][0],
-                                source_url=url,
-                                acquired_at=at,
-                                data_origin=origin,
-                            )
+                            try:
+                                event = parse_article(
+                                    body,
+                                    source_id=CHANNELS[channel][0],
+                                    source_url=url,
+                                    acquired_at=at,
+                                    data_origin=origin,
+                                )
+                            except ValueError as error:
+                                # Un articolo con struttura inattesa non ferma gli altri.
+                                input_errors.append(
+                                    dict(document=sha256(body), error=type(error).__name__)
+                                )
+                                continue
                             if event:
                                 events.append(event)
                     report = ingest_integration(
@@ -212,7 +221,20 @@ def run_pipeline(
                         observed_at=at,
                         run_id=run_id,
                         data_origin=origin,
+                        input_errors=input_errors,
+                        automatic_weeks=registry.get(channel, {}).get(
+                            "automatic_publication_approved"
+                        )
+                        is True,
                     )
+                    # Fatale: pagina dei turni non riconosciuta o con settimane in conflitto,
+                    # oppure nessun articolo leggibile. Errori di un solo foglio no.
+                    fatal = any(
+                        not calendar.rows
+                        or {"calendar_layout_not_recognized", "calendar_week_conflict"}
+                        & set(calendar.errors)
+                        for calendar in calendars
+                    ) or (bool(input_errors) and len(input_errors) == len(documents))
                 snapshot = export_datasets(store, Path(root) / "exports")
                 source_observed = store.connection.execute("""SELECT max(observed_at) FROM (
                     SELECT observed_at FROM intervention_observations UNION ALL
@@ -222,7 +244,7 @@ def run_pipeline(
                 open_reviews = open_review_count(store.connection)
             finally:
                 store.close()
-            if errors:
+            if fatal:
                 archive.record_attempt(status="failed", errors=errors, quarantine=quarantine)
                 raise ValueError("Errori di parsing: ultimo snapshot valido invariato")
             logger.info(
@@ -235,7 +257,9 @@ def run_pipeline(
                 source_observed.isoformat() if source_observed else None
             )
             archive.record_attempt(
-                status="needs_review" if quarantine else "completed", quarantine=quarantine
+                status="needs_review" if quarantine or errors else "completed",
+                errors=errors,
+                quarantine=quarantine,
             )
             logger.info(
                 json.dumps(

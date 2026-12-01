@@ -66,6 +66,7 @@ def ingest_integration(
     data_origin="real",
     input_errors: list[dict] | None = None,
     ignored_articles: int = 0,
+    automatic_weeks: bool = False,
 ) -> dict:
     connection = store.connection
     input_errors = input_errors or []
@@ -124,7 +125,7 @@ def ingest_integration(
     )
     try:
         connection.execute("BEGIN TRANSACTION")
-        apply_confirmed_weeks(connection, calendars)
+        apply_confirmed_weeks(connection, calendars, automatic=automatic_weeks)
         for event in events:
             _store_event(connection, event, run_id, observed_at)
         for calendar in calendars:

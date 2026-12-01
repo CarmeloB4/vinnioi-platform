@@ -2,7 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { z } from 'zod';
-import { emptyData, type Portal } from './model';
+import { emptyData, reviewModeOf, type Portal } from './model';
 import { datasetSchema } from './contract';
 
 export function canonical(value: unknown): string {
@@ -30,6 +30,7 @@ export function adapt(
     throw new Error('VINNIOI_MODE deve essere demo o production');
   const data = datasetSchema.parse(raw);
   let licenses: NonNullable<Portal['licenses']> = [];
+  let reviewMode: Portal['reviewMode'];
   for (const ids of [
     data.recent_events.map((e) => e.event_id),
     data.technical_interventions.map((t) => t.intervention_id),
@@ -45,8 +46,9 @@ export function adapt(
     const approval = z
       .looseObject({
         gateway_version: z.literal(1),
-        privacy_reviewed: z.literal(true),
-        facts_reviewed: z.literal(true),
+        privacy_reviewed: z.boolean(),
+        facts_reviewed: z.boolean(),
+        review_mode: z.enum(['human', 'automatic']).optional(),
         channels: z.record(
           z.string(),
           z.looseObject({
@@ -99,7 +101,9 @@ export function adapt(
       data.turnations.some((t) => t.validation_status !== 'validated' || !t.date)
     )
       throw new Error('Produzione: record non validati');
-    if (data.last_update.errors || data.last_update.review_records)
+    reviewMode = reviewModeOf(approval);
+    // Solo la pubblicazione automatica può escludere record in revisione, dichiarandone il numero.
+    if (reviewMode === 'human' && (data.last_update.errors || data.last_update.review_records))
       throw new Error('Produzione: report di qualità non approvato');
     licenses = Object.entries(approval.channels).map(([channel, value]) => ({
       channel,
@@ -119,6 +123,7 @@ export function adapt(
         : 'empty',
     data,
     licenses,
+    reviewMode,
   };
 }
 export function loadPortal(env: NodeJS.ProcessEnv = process.env): Portal {

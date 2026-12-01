@@ -8,7 +8,9 @@ operation = os.environ["OPERATION"]
 run_id = "github-" + os.environ["GITHUB_RUN_ID"]
 command = ["vinnioi-ops", operation]
 if operation == "run":
-    command += ["--channel", os.environ["CHANNEL"], "--run-id", run_id]
+    # Il ciclo automatico esegue più canali nello stesso run di Actions: id distinto per canale.
+    channel = os.environ["CHANNEL"]
+    command += ["--channel", channel, "--run-id", f"{run_id}-{channel}"]
     if os.environ.get("INITIALIZE") == "true":
         command += ["--initialize"]
 elif operation == "backup":
@@ -24,6 +26,11 @@ elif operation == "run-context":
     command += ["--reservoir-page", os.environ["RESERVOIR_PAGE"], "--run-id", run_id]
     if os.environ.get("INITIALIZE") == "true":
         command += ["--initialize"]
+elif operation == "auto-publish":
+    pass  # Nessun argomento: candidato, controlli e firma avvengono nello stesso comando.
+elif operation == "auto-publish-context":
+    if os.environ.get("WITHOUT_INDICATORS") == "true":
+        command += ["--without-indicators"]
 elif operation == "prepare-context-publication":
     command += ["--output", str(Path(os.environ["RUNNER_TEMP"]) / "context-candidate")]
     if os.environ.get("WITHOUT_INDICATORS") == "true":

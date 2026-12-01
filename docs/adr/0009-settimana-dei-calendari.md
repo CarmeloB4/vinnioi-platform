@@ -31,6 +31,11 @@ del download: un'etichetta "Mar 1" non diventa il primo del mese corrente.
    stesso identificativo tra una versione e l'altra della pagina: lo storico registra
    che un orario è diventato "Turno in corso", non una cella nuova.
 
+## Aggiornamento
+
+L'ADR 0010 aggiunge una conferma da regola, attiva solo con l'interruttore automatico
+del canale e solo quando il giorno di consultazione cade nella settimana proposta.
+
 ## Conseguenze e limiti
 
 - La data pubblicata è derivata e confermata, non dichiarata dalla fonte: la metodologia

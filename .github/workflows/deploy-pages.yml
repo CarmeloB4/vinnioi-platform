@@ -9,6 +9,15 @@ on:
       use_approved_data:
         type: boolean
         default: false
+  # Richiamato dal ciclo automatico: stessi gate, stesso ambiente protetto.
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        default: production
+      use_approved_data:
+        type: boolean
+        default: true
 permissions:
   contents: read
 concurrency:

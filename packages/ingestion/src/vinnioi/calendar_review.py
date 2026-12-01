@@ -8,12 +8,14 @@ per le versioni successive della stessa pagina nella stessa settimana.
 
 import json
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from vinnioi.interventions import ValidationStatus, digest
 from vinnioi.store import _insert
 from vinnioi.water_models import CalendarWeekDecision, Turnation
 
 CONFIRMATION = "calendar_week_requires_confirmation"
+AUTOMATIC_ACTOR = "automatic-policy-v1"
 
 
 def initialize_calendar_review(connection):
@@ -42,8 +44,44 @@ def confirm(row: Turnation) -> Turnation:
     return row
 
 
-def apply_confirmed_weeks(connection, calendars) -> None:
+def confirm_automatically(connection, calendar) -> bool:
+    """Conferma senza una persona solo se la consultazione cade nella settimana proposta.
+
+    È lo stesso criterio con cui la pagina della fonte evidenzia "oggi". Una settimana
+    proposta che non contiene il giorno di consultazione, o già decisa, resta com'è.
+    """
+    if not calendar.week_signature or not calendar.proposed_week_start:
+        return False
+    if connection.execute(
+        "SELECT 1 FROM calendar_week_decisions WHERE week_signature=?", [calendar.week_signature]
+    ).fetchone():
+        return False
+    today = calendar.acquired_at.astimezone(ZoneInfo("Europe/Rome")).date()
+    if not calendar.proposed_week_start <= today <= calendar.proposed_week_end:
+        return False
+    decision = dict(
+        week_signature=calendar.week_signature,
+        week_start=calendar.proposed_week_start,
+        week_end=calendar.proposed_week_end,
+        decision="approve",
+        actor=AUTOMATIC_ACTOR,
+        reason="La data di consultazione cade nella settimana proposta",
+        decided_at=calendar.acquired_at,
+    )
+    _insert(
+        connection,
+        "calendar_week_decisions",
+        dict(decision_id=digest({k: str(v) for k, v in decision.items()}), **decision),
+    )
+    return True
+
+
+def apply_confirmed_weeks(connection, calendars, *, automatic: bool = False) -> None:
     """Prima di salvare un calendario: le settimane già confermate non si richiedono di nuovo."""
+    initialize_calendar_review(connection)
+    if automatic:
+        for calendar in calendars:
+            confirm_automatically(connection, calendar)
     approved = confirmed_weeks(connection)
     for calendar in calendars:
         for row in calendar.rows:

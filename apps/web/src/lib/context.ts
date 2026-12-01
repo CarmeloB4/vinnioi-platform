@@ -3,7 +3,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { z } from 'zod';
 import { canonical } from './adapter';
-import { municipalities } from './model';
+import { municipalities, reviewModeOf } from './model';
 
 // Contesto: risorse, clima, investimenti, ordinanze e indicatori. Dataset, revisione e firma
 // sono separati dal dataset operativo: nessuno dei due può autorizzare l'altro.
@@ -155,6 +155,7 @@ export type Context = {
   state: 'ready' | 'empty';
   data: ContextData;
   licenses: ContextLicense[];
+  reviewMode?: 'human' | 'automatic';
 };
 
 export function emptyContext(): ContextData {
@@ -198,20 +199,21 @@ export function adaptContext(
   ])
     if (new Set(ids).size !== ids.length) throw new Error('Identificativi duplicati nel contesto');
   let licenses: ContextLicense[] = [];
+  let reviewMode: Context['reviewMode'];
   if (mode === 'demo') {
     if (data.data_origin !== 'synthetic' || data.publication_approved)
       throw new Error('La demo accetta solo fixture sintetiche');
   } else {
     if (data.data_origin !== 'real' || data.publication_approved !== true)
       throw new Error('Produzione: contesto reale autorizzato obbligatorio');
-    if (data.quality.errors) throw new Error('Produzione: contesto con errori di qualità');
     const approval = z
       .looseObject({
         gateway_version: z.literal(1),
         dataset_kind: z.literal('context'),
         approved: z.literal(true),
-        privacy_reviewed: z.literal(true),
-        facts_reviewed: z.literal(true),
+        privacy_reviewed: z.boolean(),
+        facts_reviewed: z.boolean(),
+        review_mode: z.enum(['human', 'automatic']).optional(),
         dataset_sha256: z.string().regex(/^[a-f0-9]{64}$/),
         approved_by: z.string().min(1),
         approved_at: z.iso.datetime({ offset: true }),
@@ -227,6 +229,9 @@ export function adaptContext(
         ),
       })
       .parse(authorization);
+    reviewMode = reviewModeOf(approval);
+    if (reviewMode === 'human' && data.quality.errors)
+      throw new Error('Produzione: contesto con errori di qualità');
     if (!signingKey || Buffer.byteLength(signingKey) < 32)
       throw new Error('Chiave del gateway mancante');
     const { signature, ...signed } = approval;
@@ -272,7 +277,7 @@ export function adaptContext(
     data.investments.length ||
     data.ordinances.length ||
     data.indicators !== null;
-  return { mode, state: ready ? 'ready' : 'empty', data, licenses };
+  return { mode, state: ready ? 'ready' : 'empty', data, licenses, reviewMode };
 }
 
 export function loadContext(env: NodeJS.ProcessEnv = process.env): Context {
