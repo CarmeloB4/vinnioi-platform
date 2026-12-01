@@ -11,6 +11,7 @@ from pathlib import Path
 
 from vinnioi.archive import Archive, encode
 from vinnioi.backup import restore
+from vinnioi.calendar_review import apply_calendar_week, pending_calendar_weeks
 from vinnioi.context_data import (
     context_preview,
     publish_context,
@@ -31,7 +32,7 @@ from vinnioi.publication import (
 )
 from vinnioi.review import apply_review
 from vinnioi.store import Store
-from vinnioi.water_models import ReviewDecision
+from vinnioi.water_models import CalendarWeekDecision, ReviewDecision
 
 
 def candidate_from_database(database):
@@ -219,6 +220,10 @@ def main():
     context_review.add_argument("--decision", type=Path, required=True)
     context_review.add_argument("--run-id", required=True)
     sub.add_parser("pending-context")
+    sub.add_parser("pending-weeks")
+    confirm_week = sub.add_parser("confirm-week")
+    confirm_week.add_argument("--decision", type=Path, required=True)
+    confirm_week.add_argument("--run-id", required=True)
     prepare_context = sub.add_parser("prepare-context-publication")
     prepare_context.add_argument("--output", type=Path, required=True)
     prepare_context.add_argument("--without-indicators", action="store_true")
@@ -337,15 +342,20 @@ def main():
             elif args.command == "restore":
                 archive.verify(head)
                 restore(head, args.destination, storage)
-            elif args.command == "pending-context":
+            elif args.command in {"pending-context", "pending-weeks"}:
                 with tempfile.TemporaryDirectory() as root:
                     store = Store(archive.restore_head(Path(root) / "restored"))
                     try:
                         # Output privato dell'operatore: identificativi, dubbi e fonte.
-                        print(json.dumps(pending_context_reviews(store.connection), indent=2))
+                        pending = (
+                            pending_calendar_weeks
+                            if args.command == "pending-weeks"
+                            else pending_context_reviews
+                        )
+                        print(json.dumps(pending(store.connection), indent=2))
                     finally:
                         store.close()
-            elif args.command in {"backup", "review", "review-context"}:
+            elif args.command in {"backup", "review", "review-context", "confirm-week"}:
                 previous = archive.state["runs"].get(sha256(args.run_id.encode()))
                 decision_bytes = args.decision.read_bytes() if args.command != "backup" else None
                 operation_fingerprint = sha256(decision_bytes or b"backup")
@@ -365,6 +375,10 @@ def main():
                             )
                             archive.state["open_context_review_records"] = len(
                                 pending_context_reviews(store.connection)
+                            )
+                        elif args.command == "confirm-week":
+                            apply_calendar_week(
+                                store, CalendarWeekDecision.model_validate_json(decision_bytes)
                             )
                         elif decision_bytes:
                             decision = ReviewDecision.model_validate_json(decision_bytes)

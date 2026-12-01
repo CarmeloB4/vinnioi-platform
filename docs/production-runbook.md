@@ -226,6 +226,23 @@ In caso di revoca ricostruire immediatamente una produzione vuota o ritirare il 
 poi riesaminare copie/cache e condizioni applicabili. Questa procedura è responsabilità
 operativa, non una promessa di revoca in tempo reale.
 
+### Settimana dei turni: conferma settimanale
+
+La pagina dei turni non pubblica mese né anno. Il parser propone la settimana e una
+persona la conferma, una volta per settimana (ADR 0009):
+
+```sh
+uv run vinnioi-ops pending-weeks
+uv run vinnioi-ops confirm-week --decision /percorso/privato/settimana.json --run-id settimana-AAAA-MM-GG
+```
+
+`pending-weeks` mostra firma, inizio, fine, numero di celle e la corrispondenza tra
+etichette e date proposte. Prima di confermare, aprire la pagina della fonte e verificare
+che la settimana mostrata sia davvero quella. La decisione JSON indica `week_signature`,
+`week_start`, `week_end`, `decision` (approve o reject), `actor`, `reason` e
+`decided_at`: inizio e fine devono coincidere con la proposta. Senza conferma le
+turnazioni restano in revisione.
+
 ### Dati di contesto: stesso archivio, release separata
 
 Invasi, clima, investimenti e ordinanze entrano nello stesso archivio transazionale ma

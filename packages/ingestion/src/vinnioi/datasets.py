@@ -24,6 +24,7 @@ QUERIES = {
             "context_records",
             "context_observations",
             "context_runs",
+            "calendar_week_decisions",
             "context_review_decisions",
             "population",
         )

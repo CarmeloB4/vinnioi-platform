@@ -14,8 +14,8 @@ titolo o indirizzo delle fonti. I campioni non sono nel repository.
 
 - **Parità tra motori**: pdfplumber e PyMuPDF producono righe identiche su tutte le 515
   righe, in ogni campo confrontato, senza errori da nessuno dei due.
-- L'unica riga in revisione ha uno stato non ancora noto al parser, `IN_CORSO`. Resta
-  in revisione finché non si decide come classificarlo.
+- L'unica riga in revisione aveva lo stato `IN_CORSO`, grafia con trattino basso dello
+  stato già noto "IN CORSO". Dal 1 dicembre 2026 è riconosciuto come lavoro in corso.
 - `pdf_parser_verified` resta `false`: la parità con il vecchio motore è dimostrata, il
   confronto a mano con i documenti spetta al titolare.
 
@@ -44,8 +44,9 @@ riconosciuti come interruzione e in revisione, un avviso di un'altra provincia i
 
 - **La pagina non pubblica mese né anno.** Le intestazioni riportano solo giorno della
   settimana e numero ("Dom 29", "Lun 30", "Mar 1"). Nessuna data completa è quindi
-  leggibile dalla fonte: tutte le celle restano `calendar_date_incomplete`. Come
-  ancorare la settimana è una decisione aperta.
+  leggibile dalla fonte. Decisione del 1 dicembre 2026 (ADR 0009): il parser propone la
+  settimana dalla sequenza giorno-numero e una persona la conferma. Sul campione la
+  proposta è 29 novembre – 6 dicembre 2026 e renderebbe valide 3.655 celle.
 - Stati dichiarati al posto dell'orario ora riconosciuti: turno in corso, aperto da
   ieri, turno ridotto.
 - Un errore in un foglio (una colonna duplicata dalla fonte) blocca quel foglio e non

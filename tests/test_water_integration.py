@@ -727,3 +727,232 @@ def test_calendar_rows_without_zone_are_distinguished_by_declared_streets():
     )
     assert not result.errors and len({r.turnation_id for r in result.rows}) == 4
     assert all("incomplete_calendar_location" in r.issues for r in result.rows)
+
+
+# --- Settimana dei calendari: proposta dal parser, confermata da una persona ---
+
+WEEK = ["Dom 29", "Lun 30", "Mar 1", "Mer 2", "Gio 3", "Ven 4", "Sab 5", "Dom 6"]
+WEEK_AT = datetime(2026, 12, 1, 9, tzinfo=UTC)
+
+
+def week_calendar(labels=WEEK, *, towns=("Agrigento",), value="8:00", extra=""):
+    heads = "".join(f"<th>{label}</th>" for label in labels)
+    cells = "".join(f"<td>{value if i == 3 else ''}</td>" for i in range(len(labels)))
+    blocks = "".join(
+        f'<div class="turni-comune-blocco"><h2 class="turni-titolo-comune">{town}</h2>'
+        '<div class="turni-serbatoio"><h3>Serbatoio sintetico</h3>'
+        f'<table class="turni-tabella"><thead><tr><th>Zona</th><th>Vie servite</th>{heads}</tr>'
+        f"</thead><tbody><tr><td>ZONA TEST 1</td><td>VIA SINTETICA</td>{cells}</tr></tbody>"
+        "</table></div></div>"
+        for town in towns
+    )
+    return f"<main><p>FIXTURE SINTETICA</p>{blocks}{extra}</main>".encode()
+
+
+def week(content=None, *, at=WEEK_AT):
+    return parse_calendar(
+        content or week_calendar(), source_url=TURNS, acquired_at=at, data_origin="synthetic"
+    )
+
+
+def test_week_is_proposed_from_weekday_and_day_but_never_becomes_the_date():
+    result = week()
+    assert (str(result.proposed_week_start), str(result.proposed_week_end)) == (
+        "2026-11-29",
+        "2026-12-06",
+    )
+    assert [str(r.proposed_date) for r in result.rows][:3] == [
+        "2026-11-29",
+        "2026-11-30",
+        "2026-12-01",
+    ]
+    for row in result.rows:
+        assert row.date is None and row.date_basis is None
+        assert row.issues == ["calendar_week_requires_confirmation"]
+        assert row.validation_status == "needs_review"
+        assert row.week_signature == result.week_signature
+
+
+@pytest.mark.parametrize(
+    "labels,at",
+    [
+        (WEEK[:4], WEEK_AT),  # Sequenza troppo corta per essere una prova.
+        (["Lun 29", *WEEK[1:]], WEEK_AT),  # Giorno della settimana incoerente.
+        ([*WEEK[:7], "Dom 6", "Dom 6"], WEEK_AT),  # Colonna duplicata dalla fonte.
+        (["29", "30", "1", "2", "3", "4", "5"], WEEK_AT),  # Senza giorno della settimana.
+        (WEEK, datetime(2027, 3, 1, 9, tzinfo=UTC)),  # Pagina vecchia: nessuna settimana vicina.
+    ],
+)
+def test_no_week_is_proposed_when_the_sequence_is_weak_or_far_from_acquisition(labels, at):
+    result = week(week_calendar(labels), at=at)
+    assert result.week_signature is None
+    assert all(r.proposed_date is None for r in result.rows)
+    assert all("calendar_date_incomplete" in r.issues for r in result.rows)
+
+
+def test_ambiguous_week_is_not_guessed():
+    # Febbraio non bisestile e marzo hanno gli stessi giorni della settimana: due candidate.
+    labels = ["Lun 8", "Mar 9", "Mer 10", "Gio 11", "Ven 12"]
+    result = week(week_calendar(labels), at=datetime(2027, 2, 20, 9, tzinfo=UTC))
+    assert result.week_signature is None and all(r.proposed_date is None for r in result.rows)
+
+
+def test_sheets_with_seven_or_eight_columns_share_one_week():
+    seven = week_calendar(WEEK[1:], towns=("Licata",))
+    page = week_calendar().replace(b"</main>", b"") + seven.replace(
+        b"<main><p>FIXTURE SINTETICA</p>", b""
+    )
+    result = week(page)
+    assert not result.errors and len(result.rows) == 15
+    assert {r.week_signature for r in result.rows} == {week().week_signature}
+    by_label = {(r.date_label_original, str(r.proposed_date)) for r in result.rows}
+    assert len(by_label) == 8  # Stessa etichetta, stessa data in entrambi i fogli.
+
+
+def test_slot_identity_is_stable_across_page_versions_in_the_same_week():
+    first = week()
+    second = week(week_calendar(value="Turno in corso"), at=WEEK_AT + timedelta(days=1))
+    assert first.version != second.version and first.week_signature == second.week_signature
+    assert [r.turnation_id for r in first.rows] == [r.turnation_id for r in second.rows]
+
+
+def confirm_week(store, pending, **overrides):
+    from vinnioi.calendar_review import apply_calendar_week
+    from vinnioi.water_models import CalendarWeekDecision
+
+    decision = CalendarWeekDecision(
+        **dict(
+            week_signature=pending["week_signature"],
+            week_start=pending["week_start"],
+            week_end=pending["week_end"],
+            decision="approve",
+            actor="revisore-test",
+            reason="Settimana confrontata con la pagina sintetica",
+            decided_at=datetime.now(UTC),
+        )
+        | overrides
+    )
+    return apply_calendar_week(store, decision)
+
+
+def test_human_confirmation_dates_the_week_once_and_survives_new_versions(store):
+    from vinnioi.calendar_review import pending_calendar_weeks
+
+    ingest_integration(
+        store, events=[], calendars=[week()], observed_at=WEEK_AT, data_origin="synthetic"
+    )
+    assert frontend_preview(store).turnations[0]["date"] is None
+    (pending,) = pending_calendar_weeks(store.connection)
+    assert pending["cells"] == 8 and pending["labels"]["Mar 1"] == "2026-12-01"
+    first = confirm_week(store, pending)
+    assert not pending_calendar_weeks(store.connection)
+    rows = store.connection.execute(
+        "SELECT calendar_date, validation_status, payload FROM water_turnations ORDER BY 1"
+    ).fetchall()
+    assert [str(r[0]) for r in rows][:2] == ["2026-11-29", "2026-11-30"]
+    assert {r[1] for r in rows} == {"validated"}
+    assert {json.loads(r[2])["date_basis"] for r in rows} == {"confirmed_week"}
+    # Lo storico conserva ciò che la fonte dichiarava: nessuna data.
+    observed = store.connection.execute("SELECT payload FROM turnation_observations").fetchall()
+    assert all(json.loads(o[0])["date"] is None for o in observed)
+    # Il giorno dopo la pagina cambia: stessa settimana, nessuna nuova conferma.
+    later = WEEK_AT + timedelta(days=1)
+    report = ingest_integration(
+        store,
+        events=[],
+        calendars=[week(week_calendar(value="Turno in corso"), at=later)],
+        observed_at=later,
+        data_origin="synthetic",
+    )
+    assert report["review_records"] == 0 and not pending_calendar_weeks(store.connection)
+    assert store.connection.execute("SELECT count(*) FROM water_turnations").fetchone()[0] == 8
+    assert len(first) == 64
+
+
+def test_week_decisions_are_append_only_and_bound_to_the_proposal(store):
+    from vinnioi.calendar_review import pending_calendar_weeks
+
+    ingest_integration(
+        store, events=[], calendars=[week()], observed_at=WEEK_AT, data_origin="synthetic"
+    )
+    (pending,) = pending_calendar_weeks(store.connection)
+    with pytest.raises(ValueError, match="diversa da quella proposta"):
+        confirm_week(store, pending, week_start="2026-11-22", week_end="2026-11-29")
+    with pytest.raises(ValueError, match="Nessuna settimana"):
+        confirm_week(store, pending, week_signature="f" * 64)
+    with pytest.raises(ValueError, match="futura"):
+        confirm_week(store, pending, decided_at=datetime.now(UTC) + timedelta(hours=1))
+    rejected = confirm_week(
+        store, pending, decision="reject", reason="La pagina mostra una settimana precedente"
+    )
+    assert rejected and not pending_calendar_weeks(store.connection)
+    with pytest.raises(ValueError, match="append-only"):
+        confirm_week(store, pending)
+    dated = store.connection.execute(
+        "SELECT count(*) FROM water_turnations WHERE calendar_date IS NOT NULL"
+    ).fetchone()[0]
+    assert dated == 0
+
+
+def test_in_corso_with_underscore_is_the_known_work_in_progress_status():
+    from vinnioi.quality import KNOWN_STATUSES
+
+    assert {"IN CORSO", "IN_CORSO"} <= KNOWN_STATUSES
+
+
+def test_managed_cli_lists_and_confirms_a_calendar_week(tmp_path, monkeypatch, capsys):
+    import sys
+
+    from vinnioi.archive import Archive
+    from vinnioi.calendar_review import pending_calendar_weeks
+    from vinnioi.object_storage import LocalObjects
+    from vinnioi.ops_cli import main, private_status
+    from vinnioi.production import run_pipeline
+
+    archive = LocalObjects(tmp_path / "private")
+    run_pipeline(
+        archive,
+        {},
+        channel="aica_turnations",
+        run_id="turni-1",
+        observed_at=WEEK_AT,
+        inputs=[("https://www.aicaonline.it/turni-idrici-2/", None, week_calendar())],
+        initialize=True,
+        synthetic=True,
+    )
+    assert private_status(archive)["open_quarantine_records"] == 8
+    monkeypatch.setenv("VINNIOI_STORAGE_ROOT", str(tmp_path / "private"))
+
+    def command(*args):
+        monkeypatch.setattr(sys, "argv", ["vinnioi-ops", *args])
+        main()
+
+    command("pending-weeks")
+    (pending,) = json.loads(capsys.readouterr().out)
+    assert (pending["week_start"], pending["week_end"]) == ("2026-11-29", "2026-12-06")
+    decision = tmp_path / "week.json"
+    decision.write_text(
+        json.dumps(
+            dict(
+                week_signature=pending["week_signature"],
+                week_start=pending["week_start"],
+                week_end=pending["week_end"],
+                decision="approve",
+                actor="revisore-test",
+                reason="Settimana confrontata con la pagina sintetica",
+                decided_at=datetime.now(UTC).isoformat(),
+            )
+        )
+    )
+    command("confirm-week", "--decision", str(decision), "--run-id", "week-1")
+    assert private_status(archive)["open_quarantine_records"] == 0
+    with Archive(archive).transaction() as opened:
+        store = Store(opened.restore_head(tmp_path / "restored"))
+        try:
+            assert not pending_calendar_weeks(store.connection)
+            dated = store.connection.execute(
+                "SELECT count(*) FROM water_turnations WHERE calendar_date IS NOT NULL"
+            ).fetchone()[0]
+        finally:
+            store.close()
+    assert dated == 8
