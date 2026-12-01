@@ -11,6 +11,8 @@ KNOWN_STATUSES = {
     "PIANIFICATO",
     "COMPLETATO",
     "IN CORSO",
+    # Grafia con trattino basso osservata nei documenti reali: stesso stato, lavoro in corso.
+    "IN_CORSO",
     "ANNULLATO",
     "SOSPESO",
     "FORNITURA RIPRISTINATA",

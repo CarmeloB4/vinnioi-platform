@@ -5,6 +5,7 @@ from datetime import datetime
 from uuid import uuid4
 
 from vinnioi.aica import document_id
+from vinnioi.calendar_review import apply_confirmed_weeks, initialize_calendar_review
 from vinnioi.interventions import digest
 from vinnioi.source_http import allowed_page
 from vinnioi.store import _insert
@@ -12,6 +13,7 @@ from vinnioi.water_models import CalendarResult, WaterEvent
 
 
 def initialize_integration(connection):
+    initialize_calendar_review(connection)
     connection.execute("""
         CREATE TABLE IF NOT EXISTS water_events(
             event_id VARCHAR PRIMARY KEY, source_id VARCHAR NOT NULL, title VARCHAR,
@@ -122,6 +124,7 @@ def ingest_integration(
     )
     try:
         connection.execute("BEGIN TRANSACTION")
+        apply_confirmed_weeks(connection, calendars)
         for event in events:
             _store_event(connection, event, run_id, observed_at)
         for calendar in calendars:

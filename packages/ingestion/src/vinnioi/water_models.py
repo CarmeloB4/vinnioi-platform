@@ -72,6 +72,11 @@ class Turnation(BaseModel):
     zone: str | None = None
     street_description: str | None = None
     date: CalendarDate | None = None
+    # La fonte pubblica solo giorno della settimana e numero. La data proposta deriva da
+    # quella sequenza e diventa `date` soltanto dopo la conferma umana della settimana.
+    proposed_date: CalendarDate | None = None
+    date_basis: Literal["declared", "confirmed_week"] | None = None
+    week_signature: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     date_label_original: str
     time_slot: str | None = None
     value_original: str | None = None
@@ -92,6 +97,22 @@ class CalendarResult(BaseModel):
     version: str
     source_url: HttpUrl
     acquired_at: AwareDatetime
+    week_signature: str | None = None
+    proposed_week_start: CalendarDate | None = None
+    proposed_week_end: CalendarDate | None = None
+
+
+class CalendarWeekDecision(BaseModel):
+    """Conferma umana della settimana proposta per un calendario senza mese e anno."""
+
+    model_config = ConfigDict(extra="forbid")
+    week_signature: str = Field(pattern=r"^[a-f0-9]{64}$")
+    week_start: CalendarDate
+    week_end: CalendarDate
+    decision: Literal["approve", "reject"]
+    actor: str = Field(min_length=3)
+    reason: str = Field(min_length=10)
+    decided_at: AwareDatetime
 
 
 class ReviewDecision(BaseModel):

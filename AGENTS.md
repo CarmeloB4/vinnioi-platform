@@ -61,6 +61,9 @@ provenienza, regole di classificazione e blocchi di acquisizione.
   Distinguere area di servizio esplicita e sola menzione; il livello rete richiede evidenza.
 - Date relative richiedono un ancoraggio editoriale; non completare un calendario
   usando mese o anno del download. Una cella programmata non prova erogazione.
+  Per i turni senza mese e anno vale docs/adr/0009-settimana-dei-calendari.md: il parser
+  propone la settimana, una persona la conferma. Non trasformare proposed_date in date
+  senza quella decisione e non allargare finestra o criteri per ottenere una proposta.
 - Eventi di fonti diverse restano distinti. Le correlazioni hanno motivazioni,
   versioni documentali e stato candidate: mai fusione o propagazione automatica.
 - Schema 3 migra da 2 senza cancellare storico e quarantena. Fare backup prima di

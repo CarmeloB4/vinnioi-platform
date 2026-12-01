@@ -2,17 +2,45 @@
 
 import hashlib
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
 
 from vinnioi.interventions import ValidationStatus, digest
-from vinnioi.municipalities import lookup
+from vinnioi.municipalities import lookup, normalize
 from vinnioi.source_http import allowed_page
 from vinnioi.water_models import CalendarResult, Turnation
 
 # Stati che la fonte scrive nella cella al posto di un orario: riportati, non interpretati.
 DECLARED_STATES = {"rinviato", "sospeso", "turno in corso", "aperto da ieri", "turno ridotto"}
+
+
+WEEKDAYS = {"lun": 0, "mar": 1, "mer": 2, "gio": 3, "ven": 4, "sab": 5, "dom": 6}
+LABEL = re.compile(r"^(lun|mar|mer|gio|ven|sab|dom)[a-z]*\.?\s+(\d{1,2})$")
+WEEK_WINDOW_DAYS = 21
+MIN_WEEK_LABELS = 5
+
+
+def propose_week(labels: list[str], acquired_at: datetime) -> list[date] | None:
+    """Date coerenti con una sequenza "giorno della settimana + numero", se univoche.
+
+    È una proposta, non un dato della fonte: serve una sola settimana, vicina alla
+    consultazione, in cui ogni etichetta coincide per giorno della settimana e numero in
+    giorni consecutivi. Sequenze corte, ambigue o incoerenti non producono nulla.
+    """
+    parsed = [LABEL.match(normalize(label)) for label in labels]
+    if len(parsed) < MIN_WEEK_LABELS or not all(parsed):
+        return None
+    wanted = [(WEEKDAYS[m[1]], int(m[2])) for m in parsed]
+    today = acquired_at.astimezone(ZoneInfo("Europe/Rome")).date()
+    starts = []
+    for offset in range(-WEEK_WINDOW_DAYS, WEEK_WINDOW_DAYS + 1):
+        start = today + timedelta(days=offset)
+        days = [start + timedelta(days=i) for i in range(len(wanted))]
+        if all((d.weekday(), d.day) == w for d, w in zip(days, wanted, strict=True)):
+            starts.append(days)
+    return starts[0] if len(starts) == 1 else None
 
 
 def _iso(value):
@@ -34,6 +62,8 @@ def parse_calendar(
     if not blocks:
         result.errors.append("calendar_layout_not_recognized")
     seen = set()
+    week: dict[str, date] = {}  # Etichetta normalizzata -> data proposta, unica nella pagina.
+    week_conflict = False
     incomplete_blocks = set()
     block_rows: list[tuple[int, int]] = []
     for block_index, block in enumerate(blocks):
@@ -62,6 +92,17 @@ def parse_calendar(
             ]:
                 result.errors.append("calendar_header_mismatch")
                 continue
+            labels = [h.get_text(" ", strip=True) for h in headers[2:]]
+            proposal = None
+            if not any(
+                _iso(h.get("data-date")) or _iso(label)
+                for h, label in zip(headers[2:], labels, strict=True)
+            ):
+                proposal = propose_week(labels, acquired_at)
+            proposed = dict(zip(labels, proposal, strict=True)) if proposal else {}
+            for label, day in proposed.items():
+                if week.setdefault(normalize(label), day) != day:
+                    week_conflict = True
             for row_index, physical in enumerate(table.select("tbody tr")):
                 cells = physical.find_all("td", recursive=False)
                 if len(cells) != len(headers):
@@ -86,8 +127,13 @@ def parse_calendar(
                     issues = []
                     if municipality is None:
                         issues.append("unknown_municipality")
+                    proposed_date = None if full_date else proposed.get(label)
                     if full_date is None:
-                        issues.append("calendar_date_incomplete")
+                        issues.append(
+                            "calendar_week_requires_confirmation"
+                            if proposed_date
+                            else "calendar_date_incomplete"
+                        )
                     if not zone:
                         issues.append("incomplete_calendar_location")
                     if (
@@ -109,8 +155,10 @@ def parse_calendar(
                         reservoir,
                         # Senza zona le righe si distinguono per le vie servite dichiarate.
                         zone or digest(["no-zone", streets]),
-                        str(full_date) if full_date else label,
-                        None if full_date else version,
+                        # Con una data dichiarata o proposta lo slot è lo stesso tra una
+                        # versione e l'altra della pagina; senza, resta legato alla versione.
+                        str(full_date or proposed_date or label),
+                        None if full_date or proposed_date else version,
                     ]
                     identifier = digest(identity)
                     if identifier in seen:
@@ -135,6 +183,8 @@ def parse_calendar(
                             zone=zone or None,
                             street_description=streets or None,
                             date=full_date,
+                            proposed_date=proposed_date,
+                            date_basis="declared" if full_date else None,
                             date_label_original=label,
                             time_slot=time_slot,
                             value_original=original,
@@ -159,5 +209,23 @@ def parse_calendar(
             for row in result.rows[start:end]:
                 row.issues = sorted(set(row.issues) | {"calendar_incomplete"})
                 row.validation_status = ValidationStatus.REVIEW
+    proposals = [row for row in result.rows if row.proposed_date]
+    if week_conflict:
+        # Tabelle della stessa pagina che indicano settimane diverse: nessuna proposta.
+        result.errors.append("calendar_week_conflict")
+        for row in proposals:
+            row.proposed_date = None
+            row.issues = sorted(
+                (set(row.issues) - {"calendar_week_requires_confirmation"})
+                | {"calendar_date_incomplete"}
+            )
+    elif proposals:
+        result.proposed_week_start = min(week.values())
+        result.proposed_week_end = max(week.values())
+        result.week_signature = digest(
+            [str(source_url), sorted((label, day.isoformat()) for label, day in week.items())]
+        )
+        for row in proposals:
+            row.week_signature = result.week_signature
     result.complete = bool(result.rows) and not result.errors
     return result
