@@ -622,3 +622,108 @@ def test_frontend_failed_update_does_not_replace_last_source_observation(store):
     assert value.last_update["status"] == "failed"
     assert value.last_update["last_source_observed_at"] == AT
     assert value.last_update["last_attempt_at"] == later
+
+
+# --- Regole emerse dal collaudo su campioni reali (testi qui interamente sintetici) ---
+
+
+def test_financial_loss_is_not_a_leak():
+    assert event("Il bilancio chiude dopo la perdita di € 600.000 dell'anno prima.") is None
+    assert event("La perdita d'esercizio è stata coperta.") is None
+    assert event("Una perdita in via Test interessa il comune di Licata.").categories == ["guasto"]
+
+
+def test_adduction_wording_is_an_interruption_and_keeps_listed_municipalities():
+    result = event(
+        "A partire dalle ore 5 del 30/11/2026 sarà interrotto l'esercizio del tronco di prova, "
+        "nel tratto verso le consegne ai Comuni di Canicattì, Delia, Campobello di Licata e "
+        "Ravanusa, per interventi non ulteriormente differibili.",
+        source="siciliacque",
+    )
+    assert result.categories == ["interruzione"]
+    by_name = {m.name: m.relationship for m in result.municipalities}
+    # Elenco dopo "Comuni di": tutti espliciti. "Campobello di Licata" non cita Licata.
+    assert by_name == {
+        "Canicattì": "explicit_service_area",
+        "Campobello di Licata": "explicit_service_area",
+        "Ravanusa": "explicit_service_area",
+    }
+    # Il "non" riguarda altro nella frase: l'evento resta, ma una persona lo conferma.
+    assert "negated_statement_requires_review" in result.issues
+    assert result.validation_status == "needs_review" and not result.restoration_confirmed
+
+
+def test_negation_close_to_the_expression_still_discards_it():
+    assert event("Non è stata interrotta la fornitura idrica a Licata.") is None
+    assert event("Nessun guasto è stato registrato nel comune di Licata.") is None
+    assert event("La notizia di un guasto a Licata è stata smentita dal gestore.") is None
+
+
+def test_compound_plant_names_do_not_attribute_their_municipalities():
+    text = [
+        "Sarà interrotto il funzionamento del campo pozzi Favara di Burgio.",
+        "Resta attiva la fornitura ai serbatoi del comune di Agrigento.",
+    ]
+    assert event(text[0], source="siciliacque") is None  # Nessun comune citato davvero.
+    result = parse_article(
+        article("Avviso sintetico di adduzione", text, source="siciliacque"),
+        source_id="siciliacque",
+        source_url=SICILIA,
+        acquired_at=AT,
+        data_origin="synthetic",
+    )
+    # Il comune compare solo nel contesto: semplice menzione, mai area di impatto.
+    assert [(m.name, m.relationship) for m in result.municipalities] == [
+        ("Agrigento", "mentioned_only")
+    ]
+    assert {"territorial_scope_from_context", "compound_toponym_not_attributed"} <= set(
+        result.issues
+    )
+    assert result.validation_status == "needs_review" and result.network_level == "adduction"
+
+
+def test_notice_about_another_province_is_still_ignored():
+    assert (
+        event(
+            "Sarà interrotto l'esercizio della condotta di prova nel Comune di Trapani.",
+            source="siciliacque",
+        )
+        is None
+    )
+
+
+def test_two_digit_years_are_reported_but_never_completed():
+    result = event("Dalle ore 9 del 2/12/26 sarà interrotta la fornitura idrica a Licata.")
+    (reference,) = result.temporal_references
+    assert (reference.text, reference.date) == ("2/12/26", None)
+    assert "unresolved_temporal_reference" in result.issues
+
+
+def test_calendar_declared_states_are_known_values_not_times():
+    for state in ("Turno in corso", "Aperto da ieri", "Turno Ridotto", "APERTO DA IERI"):
+        rows = turns(value=state).rows
+        assert rows[0].time_slot is None and rows[0].value_original == state
+        assert "unknown_calendar_value" not in rows[0].issues
+    assert "unknown_calendar_value" in turns(value="Forse domani").rows[0].issues
+
+
+def test_calendar_error_blocks_only_the_affected_municipality_sheet():
+    good, bad = calendar(municipality="Licata"), calendar(municipality="Agrigento", duplicate=True)
+    page = good.replace(b"</main>", b"") + bad.replace(b"<main><p>FIXTURE SINTETICA</p>", b"")
+    result = parse_calendar(page, source_url=TURNS, acquired_at=AT, data_origin="synthetic")
+    assert not result.complete and result.errors == ["duplicate_calendar_slot"] * 2
+    by_town = {}
+    for row in result.rows:
+        by_town.setdefault(row.municipality, set()).update(row.issues)
+    assert "calendar_incomplete" in by_town["Agrigento"]
+    assert by_town["Licata"] == set()
+
+
+def test_calendar_rows_without_zone_are_distinguished_by_declared_streets():
+    page = calendar().replace(b"ZONA TEST 1", b"")
+    second = b"<tr><td></td><td>VIA ALTRA</td><td>09:00</td><td></td></tr></tbody>"
+    result = parse_calendar(
+        page.replace(b"</tbody>", second), source_url=TURNS, acquired_at=AT, data_origin="synthetic"
+    )
+    assert not result.errors and len({r.turnation_id for r in result.rows}) == 4
+    assert all("incomplete_calendar_location" in r.issues for r in result.rows)

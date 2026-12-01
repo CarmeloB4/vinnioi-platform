@@ -135,8 +135,10 @@ h3 {
   text-decoration: none;
   color: var(--primary);
 }
-.wordmark span {
-  color: #007b96;
+.wordmark img {
+  display: block;
+  height: 40px;
+  width: auto;
 }
 .nav {
   display: flex;
@@ -724,8 +726,8 @@ caption {
     flex-wrap: wrap;
     gap: 0;
   }
-  .wordmark {
-    font-size: 1.75rem;
+  .wordmark img {
+    height: 34px;
   }
   .nav-toggle {
     display: block;

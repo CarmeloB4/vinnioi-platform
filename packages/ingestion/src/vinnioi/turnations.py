@@ -11,6 +11,9 @@ from vinnioi.municipalities import lookup
 from vinnioi.source_http import allowed_page
 from vinnioi.water_models import CalendarResult, Turnation
 
+# Stati che la fonte scrive nella cella al posto di un orario: riportati, non interpretati.
+DECLARED_STATES = {"rinviato", "sospeso", "turno in corso", "aperto da ieri", "turno ridotto"}
+
 
 def _iso(value):
     try:
@@ -31,7 +34,10 @@ def parse_calendar(
     if not blocks:
         result.errors.append("calendar_layout_not_recognized")
     seen = set()
+    incomplete_blocks = set()
+    block_rows: list[tuple[int, int]] = []
     for block_index, block in enumerate(blocks):
+        errors_before, rows_before = len(result.errors), len(result.rows)
         title = block.select_one(".turni-titolo-comune")
         name = title.get_text(" ", strip=True) if title else None
         municipality = lookup(name)
@@ -87,7 +93,7 @@ def parse_calendar(
                     if (
                         original
                         and time_slot is None
-                        and original.casefold() not in {"rinviato", "sospeso"}
+                        and original.casefold() not in DECLARED_STATES
                     ):
                         issues.append("unknown_calendar_value")
                     if valid_from and valid_until and valid_until < valid_from:
@@ -101,7 +107,8 @@ def parse_calendar(
                         source_url,
                         name,
                         reservoir,
-                        zone,
+                        # Senza zona le righe si distinguono per le vie servite dichiarate.
+                        zone or digest(["no-zone", streets]),
                         str(full_date) if full_date else label,
                         None if full_date else version,
                     ]
@@ -142,9 +149,15 @@ def parse_calendar(
                             else ValidationStatus.VALIDATED,
                         )
                     )
-    if result.errors:
-        for row in result.rows:
-            row.issues = sorted(set(row.issues) | {"calendar_incomplete"})
-            row.validation_status = ValidationStatus.REVIEW
+        block_rows.append((rows_before, len(result.rows)))
+        if len(result.errors) > errors_before:
+            incomplete_blocks.add(block_index)
+    # Ogni comune ha il proprio foglio: un errore blocca quel foglio, non gli altri.
+    # Il calendario nel suo insieme resta comunque incompleto: nessuna assenza dedotta.
+    for block_index, (start, end) in enumerate(block_rows):
+        if block_index in incomplete_blocks:
+            for row in result.rows[start:end]:
+                row.issues = sorted(set(row.issues) | {"calendar_incomplete"})
+                row.validation_status = ValidationStatus.REVIEW
     result.complete = bool(result.rows) and not result.errors
     return result

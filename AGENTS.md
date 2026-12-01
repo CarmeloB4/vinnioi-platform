@@ -82,7 +82,8 @@ provenienza, regole di classificazione e blocchi di acquisizione.
 - Le geometrie comunali derivano da ISTAT CC BY 4.0, con provenienza e hash versionati.
   Non inventare coordinate degli eventi né dedurre copertura o stato del servizio dalla mappa.
 - Mantenere i 43 percorsi comunali anche quando non esistono osservazioni pubblicabili.
-- Il logo ufficiale resta uno slot: non ridisegnarlo. Nessuna pubblicazione o modifica DNS
+- Il logo ufficiale è in apps/web/public/brand con la sua provenienza: non ridisegnarlo
+  e non derivarne icone senza un asset approvato dal titolare. Nessuna pubblicazione o modifica DNS
   è autorizzata dalla sola preparazione della configurazione Cloudflare Pages.
 - Screenshot e test browser usano fixture sintetiche oppure produzione vuota, mai dati reali.
 
