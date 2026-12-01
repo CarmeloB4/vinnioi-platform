@@ -23,12 +23,21 @@ MONTHS = dict(
     )
 )
 PATTERNS = {
-    "guasto": r"\b(?:guasto|rottura|perdita)\b",
+    # "Perdita" seguita da un importo o da termini di bilancio è contabile, non idrica.
+    "guasto": (
+        r"\b(?:guasto|rottura"
+        r"|perdita(?!\s+(?:di\s+|d')?(?:€|euro\b|eur\b|\d|esercizio|bilancio)))\b"
+    ),
     "interruzione": (
         r"\b(?:sara|e|e stata) (?:interrotta|sospesa) la fornitura(?: idrica)?\b|"
         r"\b(?:interruzione (?:della |di )?(?:fornitura|distribuzione)"
-        r"|fornitura (?:idrica )?(?:interrotta|sospesa)|disservizi"
-        r"|problemi nella distribuzione idrica)\b"
+        r"|fornitura (?:idrica )?(?:interrotta|sospesa)|disserviz(?:i|io)"
+        r"|problemi nella distribuzione idrica)\b|"
+        # Formule degli avvisi di adduzione: si ferma un impianto o un tronco di acquedotto.
+        r"\b(?:sara|verra|viene|e stato) (?:interrotto|sospeso) "
+        r"(?:il funzionamento|l'esercizio|l'approvvigionamento)\b|"
+        r"\bapprovvigionamento idrico\b[^.;]{0,120}\b(?:rimarra|sara|restera) "
+        r"(?:sospeso|interrotto)\b"
     ),
     "manutenzione_programmata": (
         r"\b(?:manutenzione programmata|lavori programmati"
@@ -54,6 +63,61 @@ FUTURE = (
     r"|entro|potra|tornera|torneranno)\b"
 )
 NEGATION = r"\b(?:non|nessun\w*|sment\w*|esclus\w*)\b"
+# Smentite ed esclusioni valgono per tutta la frase, ovunque compaiano.
+DENIAL = r"\b(?:sment\w*|esclus\w*)\b"
+NEGATION_SCOPE = 4  # Parole prima dell'espressione entro cui "non"/"nessun" la nega.
+DATE_TOKEN = (
+    r"\b\d{1,2}/\d{1,2}/\d{4}\b|\b\d{1,2}/\d{1,2}/\d{2}\b|\b\d{1,2} (?:"
+    + "|".join(MONTHS)
+    + r") \d{4}\b|\bdomani\b|\boggi\b"
+)
+
+
+def _negated(text: str, start: int) -> bool:
+    return bool(re.search(NEGATION, " ".join(text[:start].split()[-NEGATION_SCOPE:])))
+
+
+def find_mentions(sentence: str) -> tuple[list[tuple[dict, bool]], bool]:
+    """Comuni citati in una frase e presenza di toponimi composti.
+
+    Vince il nome più lungo ("Campobello di Licata" non cita Licata). Due nomi di comune
+    uniti da "di" che non formano un comune ("Favara di Burgio") indicano un impianto o
+    un acquedotto: nessuno dei due è attribuito.
+    """
+    text = normalize(sentence)
+    spans = []
+    for municipality in municipalities():
+        name = normalize(municipality["municipality"])
+        for match in re.finditer(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text):
+            spans.append((match.start(), match.end(), municipality))
+    spans.sort(key=lambda span: (span[0] - span[1], span[0]))
+    kept = []
+    for span in spans:
+        if all(span[1] <= other[0] or span[0] >= other[1] for other in kept):
+            kept.append(span)
+    kept.sort(key=lambda span: span[0])
+    compound = set()
+    for first, second in zip(kept, kept[1:], strict=False):
+        if text[first[1] : second[0]] == " di ":
+            compound |= {first[0], second[0]}
+    found = []
+    for start, end, municipality in kept:
+        if start in compound:
+            continue
+        if (start and text[start - 1] == "-") or (end < len(text) and text[end] == "-"):
+            continue  # Nome dentro una condotta composta, non un comune coinvolto.
+        prefix = text[:start]
+        if prefix[-15:].endswith("provincia di "):
+            continue
+        # Esplicito anche dentro un elenco: "ai comuni di X, Y e Z".
+        explicit = bool(
+            re.search(
+                r"(?:comun[ei] (?:di )?(?:[a-z' ]+(?:, | e ))*|\b(?:a|ad|in) )$",
+                prefix,
+            )
+        )
+        found.append((municipality, explicit))
+    return found, bool(compound)
 
 
 def parse_date(text: str) -> date | None:
@@ -140,6 +204,8 @@ def parse_article(
     statements = [title, *paragraphs]
     categories, status, temporal, mentions, pipelines = set(), None, [], {}, set()
     confirmed = False
+    negation_seen = False
+    compound_toponym = False
     operating_sentences = []
     for statement in statements:
         for sentence in re.split(r"(?<=[.!?;])\s+", statement):
@@ -147,10 +213,25 @@ def parse_article(
             negative_text = re.sub(r"\bnon (?:e )?(?:potabile|potabilita)\b", "", text)
             negative = bool(re.search(NEGATION, negative_text))
             planned = bool(re.search(FUTURE, text))
-            found = {key for key, pattern in PATTERNS.items() if re.search(pattern, text)}
-            restored = bool(re.search(RESTORED, text)) and not negative and not planned
-            if negative:
+            if re.search(DENIAL, negative_text):
                 continue
+            # "Non" nega l'espressione solo se la precede da vicino: "interventi non
+            # ulteriormente differibili" non smentisce l'interruzione dichiarata prima.
+            # Stessa lunghezza del testo: gli indici delle espressioni restano validi.
+            masked = re.sub(
+                r"\bnon (?:e )?(?:potabile|potabilita)\b", lambda m: "x" * len(m[0]), text
+            )
+            found = {
+                key
+                for key, pattern in PATTERNS.items()
+                if any(not _negated(masked, m.start()) for m in re.finditer(pattern, text))
+            }
+            restored = bool(re.search(RESTORED, text)) and not negative and not planned
+            if negative and not found:
+                continue
+            if negative:
+                # La negazione riguarda altro nella frase: una persona deve confermarlo.
+                negation_seen = True
             if restored:
                 categories.add("ripristino_confermato")
                 confirmed = True
@@ -160,13 +241,8 @@ def parse_article(
                 operating_sentences.append(sentence)
                 status = status or sentence[:400]
             # Solo date complete o relativi con ancoraggio editoriale verificato.
-            tokens = re.finditer(
-                r"\b\d{1,2}/\d{1,2}/\d{4}\b|\b\d{1,2} (?:"
-                + "|".join(MONTHS)
-                + r") \d{4}\b|\bdomani\b|\boggi\b",
-                text,
-            )
-            for token_match in tokens:
+            # L'anno a due cifre è riportato ma non completato: resta da risolvere.
+            for token_match in re.finditer(DATE_TOKEN, text):
                 token = token_match[0]
                 value = parse_date(token)
                 if token in {"oggi", "domani"} and published_on:
@@ -196,31 +272,34 @@ def parse_article(
                 pipelines.add(match[1].strip('"”.,'))
     if not categories:
         return None  # Editoriale, riepilogo o negazione: nessun evento operativo dedotto.
-    for sentence in operating_sentences:
-        text = normalize(sentence)
-        for municipality in municipalities():
-            name = normalize(municipality["municipality"])
-            for match in re.finditer(r"(?<!\w)" + re.escape(name) + r"(?!\w)", text):
-                if (match.start() and text[match.start() - 1] == "-") or (
-                    match.end() < len(text) and text[match.end()] == "-"
-                ):
-                    continue  # Nome dentro una condotta composta, non un comune coinvolto.
-                if text[max(0, match.start() - 15) : match.start()].endswith("provincia di "):
-                    continue
-                explicit = bool(
-                    re.search(r"(?:comun[ei] (?:di )?|\b(?:a|ad|in) )$", text[: match.start()])
-                )
-                relation = "explicit_service_area" if explicit else "mentioned_only"
-                old = mentions.get(municipality["municipality_istat_code"])
-                if old is None or explicit:
-                    mentions[municipality["municipality_istat_code"]] = MunicipalityMention(
-                        istat_code=municipality["municipality_istat_code"],
+
+    def collect(sentences, *, allow_explicit=True):
+        nonlocal compound_toponym
+        for sentence in sentences:
+            found, compound = find_mentions(sentence)
+            compound_toponym = compound_toponym or compound
+            for municipality, explicit in found:
+                explicit = explicit and allow_explicit
+                code = municipality["municipality_istat_code"]
+                if code not in mentions or explicit:
+                    mentions[code] = MunicipalityMention(
+                        istat_code=code,
                         name=municipality["municipality"],
-                        relationship=relation,
+                        relationship="explicit_service_area" if explicit else "mentioned_only",
                         evidence=sentence[:400],
                     )
+
+    collect(operating_sentences)
+    context_only = False
     if source_id == "siciliacque" and not mentions:
-        return None  # Nessuna attribuzione territoriale dal solo nome di una condotta.
+        # Avviso di adduzione che non nomina i comuni nella frase operativa: resta solo se
+        # il testo cita comuni agrigentini, come semplice menzione e sempre in revisione.
+        collect(
+            [s for p in statements for s in re.split(r"(?<=[.!?;])\s+", p)], allow_explicit=False
+        )
+        context_only = True
+        if not mentions:
+            return None  # Nessun riferimento al territorio: avviso di un'altra provincia.
     issues = []
     if not mentions:
         issues.append("no_explicit_agrigento_municipality")
@@ -234,6 +313,12 @@ def parse_article(
         issues.append("unresolved_temporal_reference")
     if any(t.kind == "actual" and t.date and t.date > acquired_at.date() for t in temporal):
         issues.append("actual_date_in_future")
+    if context_only:
+        issues.append("territorial_scope_from_context")
+    if negation_seen:
+        issues.append("negated_statement_requires_review")
+    if compound_toponym:
+        issues.append("compound_toponym_not_attributed")
     if confirmed and len(mentions) > 1:
         issues.append("restoration_scope_requires_review")
     if len({t.date for t in temporal if t.kind == "actual"}) > 1:

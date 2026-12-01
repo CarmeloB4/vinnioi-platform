@@ -19,8 +19,8 @@ non sono stati risolti da questa fase.
   legenda e collegamenti. Elenco HTML equivalente sempre disponibile, comprese le isole.
 - `/opendata/`, `/fonti/`, `/metodologia/`, `/chi-siamo/`, `/accessibilita/`, pagina 404.
 
-Inter locale, palette richiesta, tipografia e layout responsive. Lo slot `data-logo-slot`
-contiene per ora il nome testuale, da sostituire con il logo ufficiale fornito dal progetto.
+Inter locale, palette richiesta, tipografia e layout responsive. Dal 1 dicembre 2026 l'intestazione
+usa il logo ufficiale fornito dal titolare (`public/brand/`, con provenienza nel README).
 Nessun logo ridisegnato. L'assenza di dati non appare come indicatore positivo. I conteggi
 si riferiscono al dataset e non alle utenze, alla copertura dei gestori o a eventi unici.
 
