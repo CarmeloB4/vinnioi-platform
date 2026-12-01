@@ -20,7 +20,14 @@ from vinnioi.indicators import compute_indicators
 from vinnioi.municipalities import municipalities
 from vinnioi.object_storage import sha256
 from vinnioi.permissions import channel_for_url, require_permissions
-from vinnioi.publication import PublicationReview, sign_manifest
+from vinnioi.publication import (
+    AUTOMATIC_ACTOR,
+    AUTOMATIC_CHECKS,
+    NothingToPublish,
+    PublicationReview,
+    require_automatic,
+    sign_manifest,
+)
 
 USES = ["acquisition", "retention", "processing", "redistribution"]
 
@@ -167,8 +174,11 @@ def context_preview(store, *, include_indicators: bool = True) -> ContextDataset
     )
 
 
-def validate_context_candidate(raw: dict, registry: dict, *, now=None):
-    """Restituisce dataset normalizzato e canali richiesti. Qualsiasi dubbio ferma tutto."""
+def validate_context_candidate(raw: dict, registry: dict, *, now=None, allow_partial=False):
+    """Restituisce dataset normalizzato e canali richiesti. Qualsiasi dubbio ferma tutto.
+
+    allow_partial: l'ultimo run può avere documenti scartati; i record restano validati.
+    """
     now = now or datetime.now(UTC)
     data = ContextDataset.model_validate(raw).model_dump(mode="json")
     if data["data_origin"] != "real" or data["publication_approved"]:
@@ -176,7 +186,7 @@ def validate_context_candidate(raw: dict, registry: dict, *, now=None):
     generated = datetime.fromisoformat(data["generated_at"].replace("Z", "+00:00"))
     if generated > now:
         raise ValueError("Generazione futura")
-    if data["quality"]["errors"]:
+    if data["quality"]["errors"] and not allow_partial:
         raise ValueError("Ultimo run di contesto con errori: candidato non approvabile")
     known = {m["municipality_istat_code"] for m in municipalities()}
     channels = set(data["indicator_channels"])
@@ -220,34 +230,41 @@ def validate_context_candidate(raw: dict, registry: dict, *, now=None):
     ):
         raise ValueError("Revoca di un'ordinanza non presente nel dataset")
     if not channels:
-        raise ValueError("Candidato di contesto vuoto")
+        raise NothingToPublish("Candidato di contesto vuoto")
     return data, channels
 
 
 def publish_context(
     candidate: bytes,
     registry: dict,
-    review: PublicationReview,
+    review: PublicationReview | None,
     *,
     key: bytes,
     backup_id: str,
     now=None,
 ):
+    """review=None: modalità automatica, con interruttore per ogni canale presente."""
     now = now or datetime.now(UTC)
-    if (
+    automatic = review is None
+    if not automatic and (
         review.candidate_sha256 != sha256(candidate)
         or review.backup_id != backup_id
         or review.registry_sha256 != sha256(encode(registry))
     ):
         raise ValueError("Revisione non corrispondente a candidato, snapshot o registro")
-    if review.reviewed_at > now:
+    if not automatic and review.reviewed_at > now:
         raise ValueError("Revisione futura")
-    data, channels = validate_context_candidate(json.loads(candidate), registry, now=now)
-    if review.reviewed_at < datetime.fromisoformat(data["generated_at"].replace("Z", "+00:00")):
+    data, channels = validate_context_candidate(
+        json.loads(candidate), registry, now=now, allow_partial=automatic
+    )
+    generated = datetime.fromisoformat(data["generated_at"].replace("Z", "+00:00"))
+    if not automatic and review.reviewed_at < generated:
         raise ValueError("Revisione precedente al candidato")
     permissions = {}
     for channel in sorted(channels):
         value = require_permissions(registry, channel, USES, now=now)
+        if automatic:
+            require_automatic(registry, channel)
         permissions[channel] = {
             k: value[k]
             for k in (
@@ -268,15 +285,18 @@ def publish_context(
         dataset_kind="context",
         approved=True,
         dataset_sha256=sha256(dataset),
-        approved_by=review.actor,
-        approved_at=review.reviewed_at.isoformat(),
+        approved_by=AUTOMATIC_ACTOR if automatic else review.actor,
+        approved_at=(now if automatic else review.reviewed_at).isoformat(),
         channels=permissions,
         backup_id=backup_id,
         candidate_sha256=sha256(candidate),
-        registry_sha256=review.registry_sha256,
-        privacy_reviewed=True,
-        facts_reviewed=True,
+        registry_sha256=sha256(encode(registry)),
+        privacy_reviewed=not automatic,
+        facts_reviewed=not automatic,
+        review_mode="automatic" if automatic else "human",
     )
+    if automatic:
+        authorization["automatic_checks"] = AUTOMATIC_CHECKS
     authorization["signature"] = sign_manifest(authorization, key)
     return dataset, encode(authorization)
 
@@ -306,7 +326,12 @@ def verify_context_release(dataset: bytes, authorization: bytes, key: bytes, *, 
         for channel, value in manifest["channels"].items()
         if "host" in value
     }
-    _, channels = validate_context_candidate(raw, registry, now=now)
+    automatic = manifest.get("review_mode") == "automatic"
+    if automatic == (manifest["privacy_reviewed"] and manifest["facts_reviewed"]):
+        raise ValueError("Modalità di revisione incoerente nel manifest")
+    if automatic and manifest["approved_by"] != AUTOMATIC_ACTOR:
+        raise ValueError("Pubblicazione automatica con autore non previsto")
+    _, channels = validate_context_candidate(raw, registry, now=now, allow_partial=automatic)
     if channels - set(manifest["channels"]):
         raise PermissionError("Canale del dataset senza permesso nel manifest")
     return manifest

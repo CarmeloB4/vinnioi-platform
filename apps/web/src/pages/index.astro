@@ -102,6 +102,17 @@ import { municipalities, formatDate } from '../lib/model';
         {formatDate(portal.data.last_update.last_source_observed_at)}. Una nuova osservazione non
         certifica lo stato attuale del servizio.
       </p>
+      {portal.reviewMode === 'automatic' && (
+        <p class="small muted" style="margin-top:8px">
+          Pubblicazione automatica: i dati superano controlli di validità e provenienza, ma nessuna
+          persona li ha letti prima.{' '}
+          {portal.data.last_update.review_records === 1 &&
+            'Un record è escluso perché ancora da verificare. '}
+          {portal.data.last_update.review_records > 1 &&
+            `${portal.data.last_update.review_records} record sono esclusi perché ancora da verificare. `}
+          <a href="/metodologia/">Come funziona</a>
+        </p>
+      )}
     </section>
     <section class="section" style="border-top:1px solid var(--line)">
       <div class="section-title">

@@ -20,7 +20,24 @@ export type Portal = {
   state: 'ready' | 'empty';
   data: Dataset;
   licenses?: { channel: string; license_url: string; attribution: string }[];
+  // 'automatic': pubblicato dai soli controlli deterministici, senza lettura umana.
+  reviewMode?: 'human' | 'automatic';
 };
+export const AUTOMATIC_ACTOR = 'automatic-policy-v1';
+// Il manifest non può dichiarare una revisione umana che non c'è stata, né il contrario.
+export function reviewModeOf(approval: {
+  review_mode?: string;
+  privacy_reviewed: boolean;
+  facts_reviewed: boolean;
+  approved_by: string;
+}): 'human' | 'automatic' {
+  const automatic = approval.review_mode === 'automatic';
+  const reviewed = approval.privacy_reviewed && approval.facts_reviewed;
+  if (automatic === reviewed) throw new Error('Modalità di revisione incoerente nel manifest');
+  if (automatic && approval.approved_by !== AUTOMATIC_ACTOR)
+    throw new Error('Pubblicazione automatica con autore non previsto');
+  return automatic ? 'automatic' : 'human';
+}
 export const categoryNames: Record<string, string> = {
   guasto: 'Guasto',
   interruzione: 'Interruzione',

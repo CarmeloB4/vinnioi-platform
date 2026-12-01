@@ -106,6 +106,18 @@ provenienza, regole di classificazione e blocchi di acquisizione.
 - Non approvare automaticamente eventi needs_review, turnazioni senza data o quarantene
   precedenti. Il controllo PII non sostituisce la revisione umana dei campi liberi.
 - Cron e gate operativi restano disabilitati fino a PR dedicata con evidenze e prove.
+
+## Esercizio automatico
+
+- Leggere docs/adr/0010-esercizio-automatico.md. La modalità automatica è una scelta del
+  titolare, per canale: automatic_publication_approved resta false finché non lo decide lui.
+- Automatico significa escludere, non approvare: i record in revisione non entrano nel
+  candidato e il loro numero resta pubblico. Non promuoverli per aumentare la copertura.
+- Il manifest dichiara sempre la modalità reale. Mai privacy_reviewed o facts_reviewed a
+  true senza una persona, mai review_mode human su un candidato parziale.
+- Non allargare la regola di conferma della settimana oltre "consultazione dentro la
+  settimana proposta" e non rendere tollerati gli errori fatali senza una nuova decisione.
+- La revisione umana resta disponibile e invariata: non rimuoverla.
 - Eseguire test S3 offline, guasti/retry/CAS, integrità/retention e gateway oltre alle
   regressioni esistenti. Playwright verifica Chromium, Firefox e WebKit e CSP simulata.
 

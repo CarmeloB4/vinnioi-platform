@@ -51,7 +51,30 @@ class PublishedDataset(FrontendDataset):
     data_origin: Literal["real"] = "real"
 
 
-def validate_candidate(raw: dict, *, now=None):
+class NothingToPublish(ValueError):
+    """Nessun record pubblicabile: per un ciclo automatico è un esito, non un guasto."""
+
+
+AUTOMATIC_ACTOR = "automatic-policy-v1"
+# Controlli deterministici che sostituiscono la revisione umana nella modalità automatica.
+AUTOMATIC_CHECKS = [
+    "channel_permissions",
+    "automatic_publication_opt_in",
+    "validated_records_only",
+    "provenance_allowlist",
+    "personal_data_patterns",
+    "snapshot_integrity",
+]
+
+
+def require_automatic(registry: dict, channel: str) -> None:
+    """Interruttore per fonte, deciso dal titolare: senza, serve la revisione umana."""
+    if registry.get(channel, {}).get("automatic_publication_approved") is not True:
+        raise PermissionError("Pubblicazione automatica non approvata per il canale")
+
+
+def validate_candidate(raw: dict, *, now=None, allow_partial: bool = False):
+    """allow_partial: candidato che esclude i record in revisione e ne dichiara il numero."""
     now = now or datetime.now(UTC)
     data = FrontendDataset.model_validate(raw).model_dump(mode="json")
     if data["data_origin"] != "real" or data["publication_approved"]:
@@ -60,7 +83,10 @@ def validate_candidate(raw: dict, *, now=None):
     if generated > now:
         raise ValueError("Generazione futura")
     update = data["last_update"]
-    if update["errors"] or update["review_records"] or update["status"] != "completed":
+    if allow_partial:
+        if update["status"] not in {"completed", "partial"}:
+            raise ValueError("Ultimo run non riuscito: candidato non approvabile")
+    elif update["errors"] or update["review_records"] or update["status"] != "completed":
         raise ValueError("Qualità del candidato non approvabile")
     for field in ("last_attempt_at", "last_success_at", "last_source_observed_at"):
         if (
@@ -190,30 +216,41 @@ def sign_manifest(manifest, key):
 def publish_candidate(
     candidate: bytes,
     registry: dict,
-    review: PublicationReview,
+    review: PublicationReview | None,
     *,
     key: bytes,
     backup_id: str,
     now=None,
 ):
+    """review=None pubblica in modalità automatica: nessuna persona ha letto il candidato.
+
+    Richiede l'interruttore automatico di ogni canale presente e accetta soltanto un
+    candidato che contiene record validati. Il manifest lo dichiara in chiaro.
+    """
     now = now or datetime.now(UTC)
-    if (
+    automatic = review is None
+    if not automatic and (
         review.candidate_sha256 != sha256(candidate)
         or review.backup_id != backup_id
         or review.registry_sha256 != sha256(encode(registry))
     ):
         raise ValueError("Revisione non corrispondente a candidato, snapshot o registro")
-    if review.reviewed_at > now:
+    if not automatic and review.reviewed_at > now:
         raise ValueError("Revisione futura")
-    data, urls = validate_candidate(json.loads(candidate), now=now)
-    if review.reviewed_at < datetime.fromisoformat(data["generated_at"].replace("Z", "+00:00")):
+    data, urls = validate_candidate(json.loads(candidate), now=now, allow_partial=automatic)
+    generated = datetime.fromisoformat(data["generated_at"].replace("Z", "+00:00"))
+    if not automatic and review.reviewed_at < generated:
         raise ValueError("Revisione precedente al candidato")
+    if automatic and not urls:
+        raise NothingToPublish("Candidato automatico senza record pubblicabili")
     permissions, channels = {}, {}
     for url in sorted(urls):
         channel = channel_for_url(url)
         value = require_permissions(
             registry, channel, ["acquisition", "retention", "processing", "redistribution"], now=now
         )
+        if automatic:
+            require_automatic(registry, channel)
         channels[channel] = {
             k: value[k]
             for k in (
@@ -232,16 +269,20 @@ def publish_candidate(
         gateway_version=1,
         approved=True,
         dataset_sha256=sha256(dataset),
-        approved_by=review.actor,
-        approved_at=review.reviewed_at.isoformat(),
+        approved_by=AUTOMATIC_ACTOR if automatic else review.actor,
+        approved_at=(now if automatic else review.reviewed_at).isoformat(),
         source_permissions=permissions,
         channels=channels,
         backup_id=backup_id,
         candidate_sha256=sha256(candidate),
-        registry_sha256=review.registry_sha256,
-        privacy_reviewed=True,
-        facts_reviewed=True,
+        registry_sha256=sha256(encode(registry)),
+        # Vero solo se una persona ha letto il candidato: mai in modalità automatica.
+        privacy_reviewed=not automatic,
+        facts_reviewed=not automatic,
+        review_mode="automatic" if automatic else "human",
     )
+    if automatic:
+        authorization["automatic_checks"] = AUTOMATIC_CHECKS
     authorization["signature"] = sign_manifest(authorization, key)
     return dataset, encode(authorization)
 
@@ -263,5 +304,10 @@ def verify_release(dataset, authorization, key, *, now=None):
     if raw.get("publication_approved") is not True:
         raise ValueError("Dataset non approvato")
     raw["publication_approved"] = False
-    validate_candidate(raw, now=now)
+    automatic = manifest.get("review_mode") == "automatic"
+    if automatic == (manifest["privacy_reviewed"] and manifest["facts_reviewed"]):
+        raise ValueError("Modalità di revisione incoerente nel manifest")
+    if automatic and manifest["approved_by"] != AUTOMATIC_ACTOR:
+        raise ValueError("Pubblicazione automatica con autore non previsto")
+    validate_candidate(raw, now=now, allow_partial=automatic)
     return manifest

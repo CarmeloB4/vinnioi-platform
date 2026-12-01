@@ -25,6 +25,7 @@ from vinnioi.frontend_data import frontend_preview
 from vinnioi.object_storage import Conflict, sha256, storage_from_env
 from vinnioi.production import open_review_count, run_context_pipeline, run_pipeline
 from vinnioi.publication import (
+    NothingToPublish,
     PublicationReview,
     publish_candidate,
     validate_candidate,
@@ -35,7 +36,8 @@ from vinnioi.store import Store
 from vinnioi.water_models import CalendarWeekDecision, ReviewDecision
 
 
-def candidate_from_database(database):
+def candidate_from_database(database, *, automatic=False):
+    """automatic: solo record validati; quelli in revisione sono esclusi e contati."""
     store = Store(database)
     try:
         origins = store.connection.execute(
@@ -47,11 +49,14 @@ def candidate_from_database(database):
             for (payload,) in store.connection.execute(f"SELECT payload FROM {table}").fetchall():
                 if json.loads(payload).get("data_origin") != "real":
                     raise ValueError("Record sintetico nello storico")
-        if any(
-            row["data_origin"] != "real" or row["validation_status"] != "validated"
-            for row in store.records()
-        ):
-            raise ValueError("Intervento non reale o non validato")
+        if any(row["data_origin"] != "real" for row in store.records()):
+            raise ValueError("Intervento non reale")
+        if automatic:
+            raw = frontend_preview(store, publishable_only=True).model_dump(mode="json")
+            data, _ = validate_candidate(raw, allow_partial=True)
+            return encode(data)
+        if any(row["validation_status"] != "validated" for row in store.records()):
+            raise ValueError("Intervento non validato")
         unresolved = store.connection.execute("""SELECT count(*) FROM review_records r
             WHERE NOT EXISTS (SELECT 1 FROM review_decisions d
                               WHERE d.review_id=r.review_id)""").fetchone()[0]
@@ -68,7 +73,9 @@ def candidate_from_database(database):
         store.close()
 
 
-def context_candidate_from_database(database, registry, *, include_indicators=True):
+def context_candidate_from_database(
+    database, registry, *, include_indicators=True, automatic=False
+):
     store = Store(database)
     try:
         origins = store.connection.execute("""SELECT data_origin FROM context_runs
@@ -76,11 +83,11 @@ def context_candidate_from_database(database, registry, *, include_indicators=Tr
             UNION SELECT data_origin FROM population""").fetchall()
         if origins != [("real",)]:
             raise ValueError("Candidato solo da storico reale verificato, non da fixture")
-        if pending_context_reviews(store.connection):
+        if pending_context_reviews(store.connection) and not automatic:
             raise ValueError("Record di contesto ancora da revisionare")
         raw = context_preview(store, include_indicators=include_indicators).model_dump(mode="json")
         # Fallisce qui, prima della revisione umana, se il candidato non è approvabile.
-        data, _ = validate_context_candidate(raw, registry)
+        data, _ = validate_context_candidate(raw, registry, allow_partial=automatic)
         return encode(data)
     finally:
         store.close()
@@ -227,6 +234,9 @@ def main():
     prepare_context = sub.add_parser("prepare-context-publication")
     prepare_context.add_argument("--output", type=Path, required=True)
     prepare_context.add_argument("--without-indicators", action="store_true")
+    sub.add_parser("auto-publish")
+    auto_context = sub.add_parser("auto-publish-context")
+    auto_context.add_argument("--without-indicators", action="store_true")
     publish_ctx = sub.add_parser("publish-context")
     publish_ctx.add_argument("--candidate-sha256", required=True)
     publish_ctx.add_argument("--review", type=Path, required=True)
@@ -500,6 +510,32 @@ def main():
                 print(
                     stage_context_release(storage_from_env(publishable=True), data, approval, key)
                 )
+            elif args.command in {"auto-publish", "auto-publish-context"}:
+                # Nessuna persona legge il candidato: valgono solo i controlli deterministici
+                # e l'interruttore automatico di ogni canale presente.
+                context = args.command == "auto-publish-context"
+                key = os.environ["VINNIOI_PUBLICATION_HMAC_KEY"].encode()
+                try:
+                    with tempfile.TemporaryDirectory() as root:
+                        database = archive.restore_head(Path(root) / "restored")
+                        candidate = (
+                            context_candidate_from_database(
+                                database,
+                                registry,
+                                include_indicators=not args.without_indicators,
+                                automatic=True,
+                            )
+                            if context
+                            else candidate_from_database(database, automatic=True)
+                        )
+                    archive.verify(head)
+                    publish = publish_context if context else publish_candidate
+                    data, approval = publish(candidate, registry, None, key=key, backup_id=head)
+                except NothingToPublish:
+                    print("nothing-to-publish")
+                    return
+                stage = stage_context_release if context else stage_release
+                print(stage(storage_from_env(publishable=True), data, approval, key))
             elif args.command == "publish":
                 digest = args.candidate_sha256
                 if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):

@@ -1,0 +1,64 @@
+name: Ciclo automatico (acquisizione, pubblicazione, deploy)
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: '23 5,11,17 * * *'  # UTC; attivare soltanto con PR e verifiche documentate.
+permissions:
+  contents: read
+# Ogni passo riusa i gate esistenti: variabili del repository, permessi per canale nel
+# registro e, per pubblicare senza revisione, automatic_publication_approved del canale.
+# Un canale non approvato ferma solo il proprio passo: gli altri proseguono.
+jobs:
+  interventi:
+    uses: ./.github/workflows/production-operation.yml
+    with:
+      operation: run
+      channel: aica
+    secrets: inherit
+  comunicati:
+    if: ${{ !cancelled() }}
+    needs: interventi
+    uses: ./.github/workflows/production-operation.yml
+    with:
+      operation: run
+      channel: aica_communications
+    secrets: inherit
+  turni:
+    if: ${{ !cancelled() }}
+    needs: comunicati
+    uses: ./.github/workflows/production-operation.yml
+    with:
+      operation: run
+      channel: aica_turnations
+    secrets: inherit
+  avvisi:
+    if: ${{ !cancelled() }}
+    needs: turni
+    uses: ./.github/workflows/production-operation.yml
+    with:
+      operation: run
+      channel: siciliacque_notices
+    secrets: inherit
+  pubblicazione:
+    if: ${{ !cancelled() }}
+    needs: avvisi
+    uses: ./.github/workflows/production-operation.yml
+    with:
+      operation: auto-publish
+    secrets: inherit
+  contesto:
+    if: ${{ !cancelled() }}
+    needs: pubblicazione
+    uses: ./.github/workflows/production-operation.yml
+    with:
+      operation: auto-publish-context
+    secrets: inherit
+  deploy:
+    # Solo se almeno una pubblicazione è riuscita: mai un deploy su uno stato non verificato.
+    if: ${{ !cancelled() && (needs.pubblicazione.result == 'success' || needs.contesto.result == 'success') }}
+    needs: [pubblicazione, contesto]
+    uses: ./.github/workflows/deploy-pages.yml
+    with:
+      target: production
+      use_approved_data: true
+    secrets: inherit

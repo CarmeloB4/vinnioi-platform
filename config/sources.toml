@@ -1,5 +1,8 @@
 # La raggiungibilità pubblica non costituisce autorizzazione al riuso.
 [aica]
+# Pubblicazione senza revisione umana per questo canale (ADR 0010). Lo decide il titolare:
+# con false ogni pubblicazione richiede una persona.
+automatic_publication_approved = false
 # Campionamento di verifica: pochi documenti in locale per collaudare i parser. Non è
 # acquisizione e non abilita conservazione, elaborazione o pubblicazione. Scade dopo 30 giorni.
 sampling_approved = false
@@ -24,6 +27,9 @@ attribution = ""
 review = "Verificare condizioni, licenza dei PDF e robots prima di approvare."
 
 [siciliacque]
+# Pubblicazione senza revisione umana per questo canale (ADR 0010). Lo decide il titolare:
+# con false ogni pubblicazione richiede una persona.
+automatic_publication_approved = false
 url = "https://www.siciliacque.it/"
 checked_on = "2026-11-30"
 acquisition_approved = false
@@ -40,6 +46,9 @@ license_url = ""
 attribution = ""
 
 [ati_ag9]
+# Pubblicazione senza revisione umana per questo canale (ADR 0010). Lo decide il titolare:
+# con false ogni pubblicazione richiede una persona.
+automatic_publication_approved = false
 url = "https://www.atiag9.it/"
 checked_on = "2026-11-30"
 acquisition_approved = false
@@ -56,6 +65,9 @@ license_url = ""
 attribution = ""
 
 [regione_siciliana]
+# Pubblicazione senza revisione umana per questo canale (ADR 0010). Lo decide il titolare:
+# con false ogni pubblicazione richiede una persona.
+automatic_publication_approved = false
 public_access_note = "Note legali: HTTP 200 riverificato il 30/11 dopo timeout iniziale; diritti sui singoli dataset non qualificati."
 url = "https://www.regione.sicilia.it/"
 checked_on = "2026-11-30"
@@ -74,6 +86,9 @@ attribution = ""
 
 # Qualificazione separata per canale: approvare AICA PDF non abilita altre sezioni.
 [aica_communications]
+# Pubblicazione senza revisione umana per questo canale (ADR 0010). Lo decide il titolare:
+# con false ogni pubblicazione richiede una persona.
+automatic_publication_approved = false
 # Campionamento di verifica: pochi documenti in locale per collaudare i parser. Non è
 # acquisizione e non abilita conservazione, elaborazione o pubblicazione. Scade dopo 30 giorni.
 sampling_approved = false
@@ -95,6 +110,9 @@ license_url = ""
 attribution = ""
 
 [aica_turnations]
+# Pubblicazione senza revisione umana per questo canale (ADR 0010). Lo decide il titolare:
+# con false ogni pubblicazione richiede una persona.
+automatic_publication_approved = false
 # Campionamento di verifica: pochi documenti in locale per collaudare i parser. Non è
 # acquisizione e non abilita conservazione, elaborazione o pubblicazione. Scade dopo 30 giorni.
 sampling_approved = false
@@ -116,6 +134,9 @@ license_url = ""
 attribution = ""
 
 [siciliacque_notices]
+# Pubblicazione senza revisione umana per questo canale (ADR 0010). Lo decide il titolare:
+# con false ogni pubblicazione richiede una persona.
+automatic_publication_approved = false
 # Campionamento di verifica: pochi documenti in locale per collaudare i parser. Non è
 # acquisizione e non abilita conservazione, elaborazione o pubblicazione. Scade dopo 30 giorni.
 sampling_approved = false
@@ -141,6 +162,9 @@ attribution = ""
 # stato letto il 30/11/2026, non una valutazione legale.
 
 [regione_invasi]
+# Pubblicazione senza revisione umana per questo canale (ADR 0010). Lo decide il titolare:
+# con false ogni pubblicazione richiede una persona.
+automatic_publication_approved = false
 # Campionamento di verifica: pochi documenti in locale per collaudare i parser. Non è
 # acquisizione e non abilita conservazione, elaborazione o pubblicazione. Scade dopo 30 giorni.
 sampling_approved = false
@@ -164,6 +188,9 @@ attribution = ""
 review = "Note legali del portale: riuso non commerciale con citazione della fonte e contenuto integro, nessuna licenza standard. Qualificare se i volumi estratti e le elaborazioni rientrano in queste condizioni."
 
 [sias_climate]
+# Pubblicazione senza revisione umana per questo canale (ADR 0010). Lo decide il titolare:
+# con false ogni pubblicazione richiede una persona.
+automatic_publication_approved = false
 url = "https://www.sias.regione.sicilia.it/"
 checked_on = "2026-11-30"
 acquisition_approved = false
@@ -181,6 +208,9 @@ attribution = ""
 review = "Nessuna condizione di riuso individuata. Host e formati dei bollettini da verificare; solo registro curato, nessun connettore."
 
 [opencoesione_projects]
+# Pubblicazione senza revisione umana per questo canale (ADR 0010). Lo decide il titolare:
+# con false ogni pubblicazione richiede una persona.
+automatic_publication_approved = false
 url = "https://opencoesione.gov.it/it/opendata/"
 checked_on = "2026-11-30"
 acquisition_approved = false

@@ -93,8 +93,11 @@ class FrontendDataset(BaseModel):
     last_update: UpdateStatus
 
 
-def frontend_preview(store) -> FrontendDataset:
+def frontend_preview(store, *, publishable_only: bool = False) -> FrontendDataset:
+    """publishable_only esclude i record in revisione invece di esporli: il loro numero
+    resta dichiarato in last_update.review_records. Nessun record viene approvato."""
     connection = store.connection
+    excluded = 0
     origins = connection.execute("SELECT DISTINCT data_origin FROM ingestion_runs").fetchall()
     origin = origins[0][0] if origins else "empty"
     events, by_municipality, turns, timeline = [], {}, [], []
@@ -102,6 +105,11 @@ def frontend_preview(store) -> FrontendDataset:
         "SELECT payload FROM water_events ORDER BY last_seen_at DESC, event_id"
     ).fetchall():
         event = json.loads(raw)
+        if publishable_only and (
+            event["validation_status"] != "validated" or event["reliability"] == "needs_review"
+        ):
+            excluded += 1
+            continue
         # Evidenze testuali, date ambigue e riferimenti di impatto non confermati restano locali.
         codes = [
             m["istat_code"]
@@ -133,6 +141,9 @@ def frontend_preview(store) -> FrontendDataset:
         "SELECT payload FROM water_turnations ORDER BY turnation_id"
     ).fetchall():
         turn = json.loads(raw)
+        if publishable_only and (turn["validation_status"] != "validated" or not turn["date"]):
+            excluded += 1
+            continue
         turns.append(
             {
                 k: turn[k]
@@ -210,6 +221,7 @@ def frontend_preview(store) -> FrontendDataset:
             )
         }
         for row in store.records()
+        if not publishable_only or row["validation_status"] == "validated"
     ]
     # Nessun indirizzo o numero civico tecnico nel contratto di anteprima.
     technical = json.loads(json.dumps(technical, default=str))
@@ -232,6 +244,17 @@ def frontend_preview(store) -> FrontendDataset:
     quality = connection.execute("""SELECT q.report FROM quality_reports q
         JOIN ingestion_runs r USING(run_id) ORDER BY r.observed_at DESC LIMIT 1""").fetchone()
     quality = json.loads(quality[0]) if quality else {}
+    if publishable_only:
+        excluded += sum(row["validation_status"] != "validated" for row in store.records())
+        excluded += connection.execute("""SELECT count(*) FROM review_records r
+            WHERE NOT EXISTS (SELECT 1 FROM review_decisions d
+                              WHERE d.review_id=r.review_id)""").fetchone()[0]
+        included = (
+            {("water_event", e["event_id"]) for e in events}
+            | {("turnation", t["turnation_id"]) for t in turns}
+            | {("technical_intervention", t["intervention_id"]) for t in technical}
+        )
+        timeline = [t for t in timeline if (t["entity_type"], t["entity_id"]) in included]
     return FrontendDataset(
         generated_at=datetime.now(UTC),
         data_origin=origin,
@@ -248,6 +271,8 @@ def frontend_preview(store) -> FrontendDataset:
             status=(
                 "failed"
                 if last and last[1] == "failed"
+                else "partial"
+                if publishable_only and (excluded or quality.get("errors"))
                 else "needs_review"
                 if quality.get("errors") or quality.get("review_records")
                 else last[1]
@@ -255,7 +280,8 @@ def frontend_preview(store) -> FrontendDataset:
                 else "no_data"
             ),
             errors=quality.get("errors", 0),
-            review_records=quality.get("review_records", 0),
+            # In modalità pubblicabile: record esclusi perché ancora in revisione.
+            review_records=excluded if publishable_only else quality.get("review_records", 0),
             scheduled_acquisition_enabled=False,
             caveat="L'assenza di osservazioni non indica assenza di disservizi",
         ),

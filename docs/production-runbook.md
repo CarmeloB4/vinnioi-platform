@@ -280,6 +280,24 @@ indicatori, che richiedono anche i permessi dei canali AICA e Siciliacque da cui
 derivano. `fetch-publication` scarica e riverifica entrambe le release se presenti e
 scrive `context.json` e `context.authorization.json` accanto al dataset operativo.
 
+### Esercizio automatico
+
+Con `automatic_publication_approved = true` su un canale (ADR 0010) il ciclo non richiede
+persone: i record validati sono pubblicati, quelli in revisione esclusi e contati.
+
+```sh
+uv run vinnioi-ops auto-publish
+uv run vinnioi-ops auto-publish-context [--without-indicators]
+```
+
+Ogni comando prepara il candidato dall'head, verifica lo snapshot, applica i controlli e
+firma un manifest con `review_mode = automatic`. Serve l'interruttore su **ogni** canale
+presente nel candidato, oltre ai permessi di riuso; altrimenti il comando fallisce e si
+usa il percorso con revisione umana. `nothing-to-publish` è un esito normale.
+Gli indicatori del contesto derivano dai canali AICA e Siciliacque: richiedono anche i
+loro interruttori. La coda di revisione non blocca il ciclo ma va controllata: lo stato
+privato riporta quanti record restano aperti.
+
 ## 7. Workflow GitHub distinti
 
 | File | Operazione | Stato iniziale |
@@ -293,6 +311,7 @@ scrive `context.json` e `context.authorization.json` accanto al dataset operativ
 | `acquire-context.yml` | Comunicato mensile sugli invasi nell'archivio | Solo manuale, gate false, nessun cron |
 | `validate-context.yml` | Prepara il candidato privato di contesto | Solo manuale, gate false |
 | `publish-context.yml` | Review del candidato di contesto e gateway | Manuale protetto, nessun deploy implicito |
+| `automatic-cycle.yml` | Acquisizione dei canali, pubblicazione automatica e deploy in sequenza | Manuale, stessi gate, cron commentato |
 | `deploy-pages.yml` | Build produzione vuota o release approvata, poi Pages | Manuale, gate false, environment protetto |
 | `production-operation.yml` | Implementazione riusabile delle operazioni private | Concorrenza comune, nessun artefatto privato |
 | `update-data.yml` | Workflow storico | `if: false`, non riattivare |
